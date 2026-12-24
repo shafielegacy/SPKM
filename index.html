@@ -2628,6 +2628,27 @@
   @media (prefers-reduced-motion: reduce) { .rr-cube, .rr-ring { animation:none; } .rr-ring { transform:rotateX(70deg); } .rr-cube { transform:rotateX(-20deg) rotateY(30deg); } }
   .sorok-guru { display: none !important; }
 </style>
+<style>
+  #arrearsPrint { display: none; }
+  @media print {
+    @page { size: A4; margin: 14mm; }
+    body.cetak-sekatan { background: #fff !important; }
+    body.cetak-sekatan > *:not(#arrearsPrint) { display: none !important; }
+    body.cetak-sekatan #arrearsPrint { display: block; font-family: Arial, Helvetica, sans-serif; color: #000; font-size: 10.5pt; }
+    #arrearsPrint .ap-head { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #0A1F44; padding-bottom: 8px; }
+    #arrearsPrint .ap-head img { width: 62px; height: 62px; object-fit: contain; }
+    #arrearsPrint .ap-org { font-size: 15pt; font-weight: 700; color: #0A1F44; }
+    #arrearsPrint .ap-sys { font-size: 10.5pt; }
+    #arrearsPrint .ap-title { font-size: 13pt; margin: 14px 0 4px; }
+    #arrearsPrint .ap-meta { margin: 0 0 10px; font-size: 9.5pt; }
+    #arrearsPrint .ap-table { width: 100%; border-collapse: collapse; }
+    #arrearsPrint .ap-table th, #arrearsPrint .ap-table td { border: 1px solid #999; padding: 4px 6px; text-align: left; vertical-align: top; }
+    #arrearsPrint .ap-table th { background: #e8eef7; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #arrearsPrint .ap-table thead { display: table-header-group; }
+    #arrearsPrint .ap-table tr { break-inside: avoid; }
+    #arrearsPrint .ap-foot { margin-top: 10px; font-size: 9pt; }
+  }
+</style>
 </head>
 <body>
 
@@ -3809,7 +3830,10 @@
     <div class="card-body">
       <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; align-items:center;">
         <h3 style="margin:0;">⛔ Sekatan Tunggakan (Daftar Semula 2027)</h3>
-        <button class="tab-btn" type="button" onclick="loadArrears(true)">↻ Pratonton</button>
+        <span style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="tab-btn" type="button" id="arrearsPrintBtn" onclick="printArrears()" disabled>🖨 Cetak / PDF</button>
+          <button class="tab-btn" type="button" onclick="loadArrears(true)">↻ Pratonton</button>
+        </span>
       </div>
       <p id="arrearsInfo" style="margin:6px 0 12px; color:var(--text-muted); font-size:13px;">Memuatkan…</p>
       <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px;">
@@ -4506,7 +4530,7 @@
 </main>
 
 <footer>
-  <p>© 2026 Sistem Pengurusan Kelas Mengaji · <span id="appVersionTag" style="opacity:.6;font-size:11px;">v1.1.5</span></p>
+  <p>© 2026 Sistem Pengurusan Kelas Mengaji · <span id="appVersionTag" style="opacity:.6;font-size:11px;">v1.1.6</span></p>
 </footer>
 
 <!-- ============================================================ -->
@@ -4514,7 +4538,7 @@
 <!-- ============================================================ -->
 <script>
   const _isGAS  = window.location.hostname.endsWith('google.com');
-  const APP_VERSION = "1.1.5";
+  const APP_VERSION = "1.1.6";
   let nativeEbayarSelectedStudents = [];
   let nativeEbayarSelectedFile = null;
   let nativeEbayarSearchTimer = null;
@@ -5654,6 +5678,8 @@
       var d = await callGASPromise('getReregArrearsPreview', {});
       if (!d || !d.success) { info.textContent = (d && d.message) || 'Gagal memuatkan pratonton.'; return; }
       _arrearsEnabled = d.enabled === true; _arrearsComplete = d.dataComplete === true;
+      _arrearsData = d;
+      var pb = document.getElementById('arrearsPrintBtn'); if (pb) pb.disabled = false;
       state.textContent = 'Status: ' + (_arrearsEnabled ? 'HIDUP (menyekat)' : 'MATI (tidak menyekat)');
       state.style.color = _arrearsEnabled ? 'var(--error)' : '#1b5e20';
       btn.textContent = _arrearsEnabled ? 'Matikan sekatan' : 'Hidupkan sekatan';
@@ -5671,6 +5697,47 @@
       });
     } catch (e) { info.textContent = 'Ralat sambungan.'; }
   }
+  // Cetak senarai sekatan (pilih "Save as PDF" pada tetingkap cetak).
+  var _arrearsData = null;
+  function printArrears() {
+    var d = _arrearsData;
+    if (!d || !Array.isArray(d.list)) return;
+    var lama = document.getElementById('arrearsPrint'); if (lama) lama.remove();
+    var el = function(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    var wrap = el('div'); wrap.id = 'arrearsPrint';
+    var head = el('div', 'ap-head');
+    var logo = el('img'); logo.src = 'https://i.ibb.co/93rXrkZq/LOGO-SL.png'; logo.alt = 'Logo Syafie Legacy';
+    var nama = el('div');
+    nama.appendChild(el('div', 'ap-org', 'Kelas Pengajian Syafie Legacy'));
+    nama.appendChild(el('div', 'ap-sys', 'Sistem Pengurusan Kelas Mengaji (SPKM)'));
+    head.appendChild(logo); head.appendChild(nama); wrap.appendChild(head);
+    wrap.appendChild(el('h2', 'ap-title', 'Senarai Sekatan Tunggakan Yuran: Daftar Semula 2027'));
+    var kini = new Date();
+    var masa = kini.toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' +
+      kini.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+    wrap.appendChild(el('p', 'ap-meta', 'Jumlah: ' + d.list.length + ' murid  ·  Status sekatan: ' +
+      (d.enabled === true ? 'HIDUP' : 'MATI') + '  ·  Dijana: ' + masa));
+    var table = el('table', 'ap-table'), thead = el('thead'), htr = el('tr');
+    ['Bil', 'Nama', 'Jenis', 'Guru', 'Bulan tunggakan'].forEach(function(h) { htr.appendChild(el('th', null, h)); });
+    thead.appendChild(htr); table.appendChild(thead);
+    var tbody = el('tbody');
+    d.list.forEach(function(row, i) {
+      var tr = el('tr');
+      [i + 1, row.nama, row.studentType, row.guru || '—', (row.months || []).join(', ')].forEach(function(v) { tr.appendChild(el('td', null, String(v))); });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody); wrap.appendChild(table);
+    wrap.appendChild(el('p', 'ap-foot', 'Tunggakan dikira bagi September hingga Disember 2026 berdasarkan rekod eBayar. ' +
+      'Murid dalam senarai ini perlu menjelaskan tunggakan sebelum membuat Daftar Semula 2027, yang ditutup pada 31 Januari 2027.'));
+    document.body.appendChild(wrap);
+    document.body.classList.add('cetak-sekatan');
+    var siap = false;
+    var cetak = function() { if (siap) return; siap = true; window.print(); };
+    var tamat = function() { document.body.classList.remove('cetak-sekatan'); window.removeEventListener('afterprint', tamat); };
+    window.addEventListener('afterprint', tamat);
+    if (logo.complete) cetak(); else { logo.onload = cetak; logo.onerror = cetak; setTimeout(cetak, 3000); }
+  }
+
   async function toggleArrears() {
     var turnOn = !_arrearsEnabled;
     var msg = turnOn
