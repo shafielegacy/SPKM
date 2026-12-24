@@ -4545,7 +4545,7 @@
 </main>
 
 <footer>
-  <p>© 2026 Sistem Pengurusan Kelas Mengaji · <span id="appVersionTag" style="opacity:.6;font-size:11px;">v1.1.9</span></p>
+  <p>© 2026 Sistem Pengurusan Kelas Mengaji · <span id="appVersionTag" style="opacity:.6;font-size:11px;">v1.1.10</span></p>
 </footer>
 
 <!-- ============================================================ -->
@@ -4553,7 +4553,7 @@
 <!-- ============================================================ -->
 <script>
   const _isGAS  = window.location.hostname.endsWith('google.com');
-  const APP_VERSION = "1.1.9";
+  const APP_VERSION = "1.1.10";
   let nativeEbayarSelectedStudents = [];
   let nativeEbayarSelectedFile = null;
   let nativeEbayarSearchTimer = null;
@@ -5173,7 +5173,7 @@
       var t = document.createElement('h3'); t.className = 'k3d-tajuk'; t.textContent = tajuk;
       var m = document.createElement('p'); m.className = 'k3d-mesej'; m.textContent = mesej;
       var b = document.createElement('div'); b.className = 'k3d-butang';
-      var batal = document.createElement('button'); batal.type = 'button'; batal.className = 'btn-3d-kelabu'; batal.textContent = '✖ Tekan untuk batal';
+      var batal = document.createElement('button'); batal.type = 'button'; batal.className = 'btn-3d-kelabu'; batal.textContent = '✖ Tekan untuk batalkan';
       var ya = document.createElement('button'); ya.type = 'button'; ya.className = 'btn-3d'; ya.textContent = okLabel || 'Ya';
       b.appendChild(batal); b.appendChild(ya);
       kad.appendChild(i); kad.appendChild(t); kad.appendChild(m); kad.appendChild(b);
@@ -5198,7 +5198,7 @@
       return resit + '<button class="btn-3d" type="button" style="margin:2px;" onclick="sahkanRereg(\'' + key + '\', true)">Sahkan</button>';
     }
     if (r.status === 'SAH_BAYARAN_PENUH') {
-      return '<button class="tab-btn" type="button" onclick="sahkanRereg(\'' + key + '\', false)">Batal</button>';
+      return '<button class="btn-3d-kelabu" type="button" style="margin:2px;" onclick="sahkanRereg(\'' + key + '\', false)">✖ Tekan untuk batalkan</button>';
     }
     return '';
   }
