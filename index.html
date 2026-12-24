@@ -2633,6 +2633,16 @@
   .btn-3d:hover { filter: brightness(1.06); }
   .btn-3d:active { transform: translateY(3px); box-shadow: 0 1px 0 #B8860B, 0 2px 4px rgba(0,0,0,.18); }
   .btn-3d:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: 0 2px 0 #B8860B; }
+  .k3d-overlay { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(10,31,68,.55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: k3dFade .15s ease-out; }
+  .k3d-card { width: min(420px, 100%); background: #fffdf7; border-radius: 18px; border-top: 5px solid #FFD700; padding: 22px 22px 20px; text-align: center; box-shadow: 0 10px 0 #d9cfa8, 0 24px 50px rgba(0,0,0,.35); animation: k3dPop .18s ease-out; }
+  .k3d-ikon { font-size: 34px; margin-bottom: 6px; }
+  .k3d-tajuk { font-size: 17px; font-weight: 700; color: #0A1F44; margin: 0 0 8px; }
+  .k3d-mesej { font-size: 14px; color: #333; line-height: 1.5; margin: 0 0 18px; white-space: pre-line; }
+  .k3d-butang { display: flex; gap: 12px; justify-content: center; }
+  .btn-3d-kelabu { background: linear-gradient(180deg, #ffe3e3, #f7b5b5); color: #8a1c1c; border: 1px solid #d98080; border-radius: 10px; padding: 8px 16px; font-weight: 700; font-size: 13px; cursor: pointer; box-shadow: 0 4px 0 #b55a5a, 0 6px 12px rgba(0,0,0,.15); transition: transform .08s, box-shadow .08s; }
+  .btn-3d-kelabu:active { transform: translateY(3px); box-shadow: 0 1px 0 #b55a5a; }
+  @keyframes k3dFade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes k3dPop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   #arrearsPrint { display: none; }
   @media print {
     @page { size: A4; margin: 14mm; }
@@ -4194,9 +4204,10 @@
         <textarea id="waCustomMesej" style="width:100%; min-height:80px; margin-bottom:10px; font-family:'DM Sans',sans-serif; font-size:13px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--cream); color:var(--text-dark); resize:vertical; line-height:1.5;">Assalamualaikum, yuran [BULAN] bagi [NAMA] belum dikemaskini. Sila kemaskini di portal SPKM. Sebarang masalah hubungi Ustaz Shafie atau AJK bertugas. Terima kasih — Kelas Mengaji &amp; Fardhu Ain Syafie Legacy 🕌</textarea>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-ghost btn-sm" onclick="copyWaList()" style="margin-top:0;">📋 Copy Senarai WA</button>
-          <button class="btn btn-primary btn-sm" id="btnHantarWA" onclick="hantarWAYuran()" style="margin-top:0;">📤 Hantar WA</button>
+          <button class="btn btn-primary btn-sm" id="btnHantarWA" disabled title="Dimatikan sementara" style="margin-top:0; opacity:.45; cursor:not-allowed; filter:grayscale(1);">📤 Hantar WA</button>
           <button class="btn btn-ghost btn-sm" id="btnBlastStatus" onclick="checkBlastStatus()" style="margin-top:0; display:none;">📊 Status Blast</button>
         </div>
+        <p style="margin:8px 0 0; font-size:12px; color:var(--text-muted); line-height:1.5;">🔒 Butang Hantar WA dimatikan sementara. Kempen peringatan automatik sedang berjalan, jadi hantaran serentak boleh menyebabkan ibu bapa menerima mesej berganda dan nombor WhatsApp disekat. Guna "Copy Senarai WA" jika perlu.</p>
         <div id="blastActiveBadge" style="display:none; margin-top:10px; padding:8px 12px; background:#E8F4FD; border:1px solid #B3D4ED; border-radius:8px; font-size:12px; color:#0A1F44;">
           <span id="blastActiveBadgeText">📤 Blast aktif: — sent / — total</span>
         </div>
@@ -4534,7 +4545,7 @@
 </main>
 
 <footer>
-  <p>© 2026 Sistem Pengurusan Kelas Mengaji · <span id="appVersionTag" style="opacity:.6;font-size:11px;">v1.1.8</span></p>
+  <p>© 2026 Sistem Pengurusan Kelas Mengaji · <span id="appVersionTag" style="opacity:.6;font-size:11px;">v1.1.9</span></p>
 </footer>
 
 <!-- ============================================================ -->
@@ -4542,7 +4553,7 @@
 <!-- ============================================================ -->
 <script>
   const _isGAS  = window.location.hostname.endsWith('google.com');
-  const APP_VERSION = "1.1.8";
+  const APP_VERSION = "1.1.9";
   let nativeEbayarSelectedStudents = [];
   let nativeEbayarSelectedFile = null;
   let nativeEbayarSearchTimer = null;
@@ -5152,6 +5163,30 @@
       info.textContent = 'Ralat sambungan. Cuba muat semula.';
     }
   }
+  // Popup pengesahan 3D di tengah skrin (ganti confirm() pelayar).
+  function konfirmasi3D_(tajuk, mesej, okLabel, ikon) {
+    return new Promise(function(selesai) {
+      var lapis = document.createElement('div'); lapis.className = 'k3d-overlay';
+      lapis.setAttribute('role', 'dialog'); lapis.setAttribute('aria-modal', 'true');
+      var kad = document.createElement('div'); kad.className = 'k3d-card';
+      var i = document.createElement('div'); i.className = 'k3d-ikon'; i.textContent = ikon || '✅';
+      var t = document.createElement('h3'); t.className = 'k3d-tajuk'; t.textContent = tajuk;
+      var m = document.createElement('p'); m.className = 'k3d-mesej'; m.textContent = mesej;
+      var b = document.createElement('div'); b.className = 'k3d-butang';
+      var batal = document.createElement('button'); batal.type = 'button'; batal.className = 'btn-3d-kelabu'; batal.textContent = '✖ Tekan untuk batal';
+      var ya = document.createElement('button'); ya.type = 'button'; ya.className = 'btn-3d'; ya.textContent = okLabel || 'Ya';
+      b.appendChild(batal); b.appendChild(ya);
+      kad.appendChild(i); kad.appendChild(t); kad.appendChild(m); kad.appendChild(b);
+      lapis.appendChild(kad); document.body.appendChild(lapis);
+      var kekunci = function(e) { if (e.key === 'Escape') tutup(false); };
+      var tutup = function(v) { document.removeEventListener('keydown', kekunci); lapis.remove(); selesai(v); };
+      document.addEventListener('keydown', kekunci);
+      batal.onclick = function() { tutup(false); };
+      ya.onclick = function() { tutup(true); };
+      lapis.addEventListener('click', function(e) { if (e.target === lapis) tutup(false); });
+      ya.focus();
+    });
+  }
   // Admin: lihat resit Januari, sahkan atau batal pengesahan Daftar Semula.
   function reregAksi_(r) {
     var key = String(r.studentKey || '');
@@ -5170,10 +5205,10 @@
   async function sahkanRereg(key, sahkan) {
     var r = ((reregAdminData && reregAdminData.list) || []).filter(function(x) { return x.studentKey === key; })[0];
     if (!r) return;
-    var soalan = sahkan
-      ? 'Sahkan pendaftaran 2027 untuk ' + r.nama + '?\n\nPastikan resit bayaran Januari telah disemak.'
-      : 'Batalkan pengesahan pendaftaran 2027 untuk ' + r.nama + '?';
-    if (!confirm(soalan)) return;
+    var ok = sahkan
+      ? await konfirmasi3D_('Sahkan pendaftaran 2027?', r.nama + '\n\nPastikan resit bayaran Januari telah disemak.', 'Ya, sahkan', '✅')
+      : await konfirmasi3D_('Batalkan pengesahan?', r.nama + '\n\nStatus akan kembali kepada "Bayaran Januari diterima".', 'Ya, batalkan', '↩️');
+    if (!ok) return;
     var info = document.getElementById('reregAdminInfo');
     info.textContent = sahkan ? 'Mengesahkan ' + r.nama + '…' : 'Membatalkan pengesahan ' + r.nama + '…';
     try {
@@ -5777,7 +5812,7 @@
     var msg = turnOn
       ? 'Hidupkan sekatan? Murid yang ada tunggakan Sep–Dis 2026 tidak boleh hantar Daftar Semula (TERUSKAN) sehingga jelas.'
       : 'Matikan sekatan tunggakan?';
-    if (!confirm(msg)) return;
+    if (!(await konfirmasi3D_(turnOn ? 'Hidupkan sekatan?' : 'Matikan sekatan?', msg, turnOn ? 'Ya, hidupkan' : 'Ya, matikan', '⛔'))) return;
     var btn = document.getElementById('arrearsToggleBtn');
     btn.disabled = true;
     try {
@@ -7706,6 +7741,7 @@
   }
 
   async function hantarWAYuran() {
+    return; // Dimatikan sementara (24 Dis 2026): elak mesej berganda dengan kempen peringatan automatik.
     const bulan = document.getElementById('yuranBulan').value;
     if (!currentBelumBayar.length) { waToast('Tiada murid belum bayar untuk dihantar WA.', 'warn'); return; }
     if (!bulan) { waToast('Sila pilih bulan dahulu.', 'warn'); return; }
