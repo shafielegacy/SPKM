@@ -3825,7 +3825,7 @@
   <div class="card" id="reregAdminCard" style="display:none; margin-bottom:24px;">
     <div class="card-body">
       <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; align-items:center;">
-        <h3 style="margin:0;">🔁 Pendaftaran Semula 2027</h3>
+        <h3 style="margin:0;">🔁 Murid 2027 — Daftar Semula &amp; Daftar Baharu</h3>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <button class="btn-3d" type="button" id="reregPrintBtn" onclick="printRereg()" disabled title="Cetak senarai mengikut carian dan status yang dipilih">🖨️ Cetak PDF</button>
           <button class="tab-btn" type="button" onclick="loadReregSummary(true)">↻ Muat semula</button>
@@ -5156,8 +5156,8 @@
       var pb = document.getElementById('reregPrintBtn'); if (pb) pb.disabled = false;
       var counts = d.counts || {};
       var keys = Object.keys(d.labels || {}).concat([REREG_BELUM_]);
-      var jawab = d.totalAktif - (counts[REREG_BELUM_] || 0);
-      info.textContent = 'Sesi ' + d.sessionYear + ' · Tetingkap: ' + (d.windowState || '-') + ' · ' + jawab + ' / ' + d.totalAktif + ' murid aktif sudah memberi maklum balas';
+      var rk = reregKiraan_(d);
+      info.textContent = 'Sesi ' + d.sessionYear + ' · Tetingkap: ' + (d.windowState || '-') + ' · Daftar semula: ' + rk.jawab + ' / ' + rk.lama + ' murid lama sudah memberi maklum balas · Murid baharu 2027: ' + rk.baharu;
       document.getElementById('reregAdminCounts').innerHTML = keys.map(function(k) {
         return '<span class="tab-btn" style="cursor:pointer;" onclick="setReregFilter(\'' + k + '\')">' + escHtml(reregStatusLabel_(k)) + ': <b>' + (counts[k] || 0) + '</b></span>';
       }).join('');
@@ -5228,6 +5228,13 @@
     var sel = document.getElementById('reregAdminFilter');
     if (sel) { sel.value = k; renderReregAdminList(); }
   }
+  // Kiraan murid lama (perlu daftar semula) berbanding murid baharu 2027.
+  function reregKiraan_(d) {
+    var c = (d && d.counts) || {};
+    var baharu = (c.BAHARU_BAYARAN_JAN_DITERIMA || 0) + (c.BAHARU_BELUM_BAYAR || 0);
+    var lama = (d.totalAktif || 0) - baharu;
+    return { baharu: baharu, lama: lama, jawab: lama - (c[REREG_BELUM_] || 0) };
+  }
   // Senarai mengikut carian & status yang dipilih (dikongsi oleh jadual dan cetakan).
   function reregFilteredRows_() {
     var q = (document.getElementById('reregAdminSearch').value || '').toLowerCase().trim();
@@ -5263,16 +5270,16 @@
     nama.appendChild(el('div', 'ap-org', 'Kelas Pengajian Syafie Legacy'));
     nama.appendChild(el('div', 'ap-sys', 'Sistem Pengurusan Kelas Mengaji (SPKM)'));
     head.appendChild(logo); head.appendChild(nama); wrap.appendChild(head);
-    wrap.appendChild(el('h2', 'ap-title', 'Senarai Pendaftaran Semula ' + (d.sessionYear || 2027)));
+    wrap.appendChild(el('h2', 'ap-title', 'Senarai Murid ' + (d.sessionYear || 2027) + ': Daftar Semula & Daftar Baharu'));
     var kini = new Date();
     var masa = kini.toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' +
       kini.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
     var f = document.getElementById('reregAdminFilter').value;
     var q = (document.getElementById('reregAdminSearch').value || '').trim();
     var counts = d.counts || {};
-    var jawab = (d.totalAktif || 0) - (counts[REREG_BELUM_] || 0);
+    var rk = reregKiraan_(d);
     wrap.appendChild(el('p', 'ap-meta', 'Status: ' + (f ? reregStatusLabel_(f) : 'Semua status') + (q ? '  ·  Carian: "' + q + '"' : '') +
-      '  ·  Dicetak: ' + rows.length + ' murid  ·  Maklum balas: ' + jawab + ' / ' + (d.totalAktif || 0) + ' murid aktif  ·  Dijana: ' + masa));
+      '  ·  Dicetak: ' + rows.length + ' murid  ·  Daftar semula: ' + rk.jawab + ' / ' + rk.lama + ' murid lama memberi maklum balas  ·  Murid baharu 2027: ' + rk.baharu + '  ·  Dijana: ' + masa));
     // Ringkasan bilangan setiap status (2 status setiap baris)
     var keys = Object.keys(d.labels || {}).concat([REREG_BELUM_]);
     var sum = el('table', 'ap-sum'), sb = el('tbody'), tr = null;
@@ -5296,7 +5303,7 @@
       tbody.appendChild(row);
     });
     table.appendChild(tbody); wrap.appendChild(table);
-    wrap.appendChild(el('p', 'ap-foot', 'Senarai dijana daripada SPKM mengikut carian dan status yang dipilih semasa cetakan.'));
+    wrap.appendChild(el('p', 'ap-foot', 'Senarai dijana daripada SPKM mengikut carian dan status yang dipilih semasa cetakan. Murid baharu 2027 ialah murid yang mendaftar mulai 21 Disember 2026 dan tidak perlu membuat Daftar Semula.'));
     document.body.appendChild(wrap);
     document.body.classList.add('cetak-sekatan');
     var siap = false;
