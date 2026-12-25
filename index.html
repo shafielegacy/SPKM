@@ -5610,8 +5610,36 @@
       if (loginBox) loginBox.style.display = '';
       if (body) body.style.display = 'none';
       var tries = 0;
-      (function tryRender() { if (renderParentGoogleButton_() || ++tries > 40) return; setTimeout(tryRender, 250); })();
+      (function tryRender() {
+        if (renderParentGoogleButton_()) { parentGsiHint_(false); return; }
+        tries++;
+        if (tries === 32) parentGsiHint_(true); // ~8 saat: tunjuk bantuan, tapi terus cuba
+        if (tries > 480) return; // ~2 minit
+        setTimeout(tryRender, 250);
+      })();
     }
+  }
+
+  // Bantuan jika butang Google penjaga lambat/tidak keluar (rangkaian perlahan).
+  function parentGsiHint_(show) {
+    var box = document.getElementById('parentLoginBox');
+    if (!box) return;
+    var h = document.getElementById('parentGsiHint');
+    if (!show) { if (h) h.remove(); return; }
+    if (h) return;
+    h = document.createElement('div');
+    h.id = 'parentGsiHint';
+    h.style.cssText = 'margin-top:12px;text-align:center;font-size:14px;color:#14305f;';
+    var t = document.createElement('p');
+    t.style.margin = '0 0 8px';
+    t.textContent = 'Butang log masuk Google sedang dimuatkan. Jika tidak keluar, tekan butang di bawah.';
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = '🔄 Muat Semula Halaman';
+    b.style.cssText = 'background:#1b5e20;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:700;font-size:15px;';
+    b.onclick = function() { window.location.reload(); };
+    h.append(t, b);
+    box.appendChild(h);
   }
 
   function parentLogout_() {
@@ -5925,7 +5953,7 @@
     _staffGoogleReady = true;
     renderStaffGoogleButton_('googleSignInHeader', 'googleSignInHeaderOr', 240);
     renderStaffGoogleButton_('googleSignInModal', 'googleSignInModalOr', 280);
-    try { if (document.getElementById('parentDashSection').style.display !== 'none') renderParentGoogleButton_(); } catch (e) {}
+    try { if (renderParentGoogleButton_()) parentGsiHint_(false); } catch (e) {}
     return true;
   }
 
@@ -5943,8 +5971,12 @@
     if (or) or.style.display = '';
   }
 
+  try {
+    var gsiScript = document.querySelector('script[src*="accounts.google.com/gsi/client"]');
+    if (gsiScript) gsiScript.addEventListener('load', function() { initStaffGoogleSignIn(); });
+  } catch (e) {}
   (function waitForGoogleIdentity(attempt) {
-    if (initStaffGoogleSignIn() || attempt >= 40) return;
+    if (initStaffGoogleSignIn() || attempt >= 240) return;
     setTimeout(function() { waitForGoogleIdentity(attempt + 1); }, 500);
   })(0);
 
@@ -10161,16 +10193,24 @@
         if (document.getElementById('swUpdateBar')) return;
         var bar = document.createElement('div');
         bar.id = 'swUpdateBar';
-        bar.setAttribute('role', 'status');
-        bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#1b5e20;color:#fff;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:center;font-size:14px;flex-wrap:wrap;';
-        var txt = document.createElement('span'); txt.textContent = 'Versi baharu SPKM tersedia.';
-        var go = document.createElement('button'); go.type = 'button'; go.textContent = 'Muat semula';
-        go.style.cssText = 'background:#fff;color:#1b5e20;border:0;border-radius:6px;padding:6px 12px;font-weight:600;';
+        bar.setAttribute('role', 'dialog');
+        bar.setAttribute('aria-modal', 'true');
+        bar.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(8,22,56,.75);display:flex;align-items:center;justify-content:center;padding:20px;';
+        var card = document.createElement('div');
+        card.style.cssText = 'width:min(360px,100%);background:#fffdf7;border:2px solid #FFD700;border-radius:20px;padding:24px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45);';
+        var ico = document.createElement('div'); ico.textContent = '🔄'; ico.style.cssText = 'font-size:44px;line-height:1;margin-bottom:10px;';
+        var ttl = document.createElement('p'); ttl.textContent = 'Versi baharu SPKM tersedia';
+        ttl.style.cssText = 'font-size:18px;font-weight:700;color:#14305f;margin:0 0 6px;';
+        var txt = document.createElement('p'); txt.textContent = 'Sila tekan "Muat Semula" untuk guna versi terkini sebelum meneruskan.';
+        txt.style.cssText = 'font-size:14px;color:#333;margin:0 0 18px;';
+        var go = document.createElement('button'); go.type = 'button'; go.textContent = 'Muat Semula';
+        go.style.cssText = 'display:block;width:100%;background:#1b5e20;color:#fff;border:0;border-radius:999px;padding:13px 16px;font-weight:700;font-size:16px;margin-bottom:10px;';
         go.onclick = function() { window.location.reload(); };
         var later = document.createElement('button'); later.type = 'button'; later.textContent = 'Nanti';
-        later.style.cssText = 'background:transparent;color:#fff;border:1px solid #fff;border-radius:6px;padding:6px 12px;';
+        later.style.cssText = 'background:transparent;color:#666;border:0;padding:6px 12px;font-size:14px;text-decoration:underline;';
         later.onclick = function() { bar.remove(); };
-        bar.append(txt, go, later);
+        card.append(ico, ttl, txt, go, later);
+        bar.appendChild(card);
         document.body.appendChild(bar);
       }
     });
