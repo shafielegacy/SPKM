@@ -2564,6 +2564,12 @@
     #loginModalSheet, #spkmToast { transition: none; }
   }
 
+  .esemak-subtabs { max-width:700px; margin:0 auto 28px; display:flex; gap:8px; padding:6px; background:#fff; border:1px solid #E2D9C5; border-radius:14px; }
+  .esemak-subtab { flex:1; margin:0; padding:11px 10px; border:0; border-radius:10px; background:transparent; color:var(--text-mid); font:inherit; font-size:14px; font-weight:600; cursor:pointer; transition:background .2s, color .2s; }
+  .esemak-subtab:hover { background:rgba(201,162,39,.10); }
+  .esemak-subtab.active { background:var(--green); color:#fff; box-shadow:0 2px 8px rgba(0,0,0,.12); }
+  .esemak-subtab:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+  @media (max-width:500px) { .esemak-subtab { font-size:12.5px; padding:10px 6px; } }
   .esemak-search-loading {
     display: flex;
     align-items: center;
@@ -4444,6 +4450,13 @@
     <div class="divider-ornament"><span>✦</span></div>
   </div>
 
+  <!-- SUB-TAB eSemak -->
+  <div class="esemak-subtabs" role="tablist" aria-label="eSemak">
+    <button type="button" role="tab" class="esemak-subtab active" id="esemakSubBtnSemak" aria-selected="true" onclick="esemakSubTab('semak')">🔍 Semak Rekod Bayaran</button>
+    <button type="button" role="tab" class="esemak-subtab" id="esemakSubBtnBelum" aria-selected="false" onclick="esemakSubTab('belum')">⚠ Senarai Belum Kemaskini</button>
+  </div>
+
+  <div id="esemakTabSemak">
   <!-- SEARCH BOX -->
   <div style="max-width:620px; margin:0 auto 36px;">
     <div class="card">
@@ -4473,8 +4486,10 @@
     </h3>
     <div id="esemakResultContainer"></div>
   </div>
+  </div>
 
   <!-- SENARAI BELUM KEMASKINI -->
+  <div id="esemakTabBelum" style="display:none;">
   <div style="max-width:700px; margin:0 auto;">
     <div style="display:flex; align-items:center; gap:14px; margin-bottom:20px; flex-wrap:wrap;">
       <h3 style="font-family:'Lora',serif; font-size:18px; color:var(--green); margin:0; flex-shrink:0;">
@@ -4500,6 +4515,7 @@
     <div id="esemakBelumContainer">
       <p style="color:var(--text-muted); text-align:center; padding:40px 0;">Memuatkan senarai belum kemaskini...</p>
     </div>
+  </div>
   </div>
 
 </section>
@@ -4716,7 +4732,7 @@
     if (name === 'murid' && currentRole === 'ADMIN') { loadReregSummary(false); loadEmailIssues(false); loadArrears(false); }
     if (name === 'guru') loadGuruList();
     if (name === 'yuran') loadYuranPanel();
-    if (name === 'esemak') initEsemak();
+    if (name === 'esemak') esemakSubTab(window._esemakTab || 'semak');
     if (name === 'utama' && loggedInGuru) loadOrgChart();
   }
 
@@ -8369,6 +8385,19 @@
     }
   }
 
+  window._esemakTab = 'semak';
+  function esemakSubTab(tab) {
+    window._esemakTab = (tab === 'belum') ? 'belum' : 'semak';
+    var isBelum = window._esemakTab === 'belum';
+    var a = document.getElementById('esemakTabSemak'), b = document.getElementById('esemakTabBelum');
+    if (a) a.style.display = isBelum ? 'none' : '';
+    if (b) b.style.display = isBelum ? '' : 'none';
+    var ba = document.getElementById('esemakSubBtnSemak'), bb = document.getElementById('esemakSubBtnBelum');
+    if (ba) { ba.classList.toggle('active', !isBelum); ba.setAttribute('aria-selected', String(!isBelum)); }
+    if (bb) { bb.classList.toggle('active', isBelum); bb.setAttribute('aria-selected', String(isBelum)); }
+    if (isBelum) initEsemak();
+  }
+
   let esemakSearchAttempt = 0;
 
   async function semakYuran() {
@@ -8388,16 +8417,28 @@
       '<div class="esemak-search-loading" role="status"><span>Mencari rekod untuk <strong>' + escHtml(keyword) + '</strong>…</span></div>';
 
     let timeout;
-    try {
+    function cariSekali_() {
+      clearTimeout(timeout);
       const deadline = new Promise(function(resolve, reject) {
         timeout = setTimeout(function() {
           reject(new Error('esemak-timeout'));
-        }, 20000);
+        }, 30000);
       });
-      const data = await Promise.race([
+      return Promise.race([
         callGASPromise('getYuranParent', { keyword: keyword }),
         deadline
       ]);
+    }
+    try {
+      let data;
+      try {
+        data = await cariSekali_();
+      } catch (e1) {
+        if (!(e1 && e1.message === 'esemak-timeout') || attempt !== esemakSearchAttempt) throw e1;
+        resultEl.innerHTML =
+          '<div class="esemak-search-loading" role="status"><span>Sistem agak sibuk, mencuba sekali lagi untuk <strong>' + escHtml(keyword) + '</strong>…</span></div>';
+        data = await cariSekali_();
+      }
       if (attempt !== esemakSearchAttempt) return;
       if (!data.success) {
         resultEl.innerHTML =
@@ -9479,6 +9520,7 @@
       // Auto-refresh: esemak (silent fail — no UI error on background fetch)
       if (name === 'esemak') {
         esemakTimer = setInterval(function() {
+          if (window._esemakTab !== 'belum' || document.hidden) return;
           callGASPromise('getYuranParent', { keyword: '' })
             .then(function(data) {
               if (data && data.success) renderBelumKemaskini(data.belumBayar);
@@ -9538,12 +9580,13 @@
       eb.innerHTML = '🔄 <span>Kemaskini auto setiap 30 saat</span>';
       ebHd.appendChild(eb);
     }
-    var esHd = document.querySelector('#panel-esemak .section-heading');
+    var esHd = document.getElementById('esemakTabBelum');
     if (esHd) {
       var es = document.createElement('div');
       es.className = 'auto-refresh-badge'; es.id = 'esemakRefreshBadge';
+      es.style.margin = '0 auto 18px'; es.style.width = 'fit-content';
       es.innerHTML = '🔄 <span>Kemaskini auto setiap 30 saat</span>';
-      esHd.appendChild(es);
+      esHd.insertBefore(es, esHd.firstChild);
     }
 
     // Success card: bounceIn icon + shimmer badge
