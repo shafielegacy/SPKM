@@ -9084,17 +9084,22 @@
       confirmButton.textContent = 'Memuat Naik Slip...';
     }
     showNativeEbayarMessage('Memuat naik slip dan menyimpan bayaran. Jangan tutup halaman ini.', false);
+    var pbEndMsg = '', pbEndErr = true;
+    try { payBusyStart_(); payBusyStep_(1, 'Menyemak maklumat bayaran'); } catch (e) {}
     try {
+      try { payBusyStep_(2, 'Menyediakan slip'); } catch (e) {}
       var fileDataBase64 = await readNativeEbayarFileBase64V2_(nativeEbayarSelectedFile);
       if (confirmButton) confirmButton.textContent = 'Menyimpan Bayaran...';
+      try { payBusyStep_(3, 'Memuat naik slip dan menyimpan rekod (langkah paling lama, ±30 saat)'); } catch (e) {}
       var payload = Object.assign({}, nativeEbayarPendingSubmission, { fileDataBase64: fileDataBase64 });
       var result = await postNativeEbayarAction('submitNativeEbayarPayment', payload);
       if (!result || result.success !== true) {
         var uncertain = result && result.mode === 'NATIVE_EBAYAR_POST_WRITE_VERIFICATION_FAILED';
         hideNativeEbayarConfirmation();
-        showNativeEbayarMessage(uncertain
+        pbEndMsg = uncertain
           ? 'Write mungkin telah berlaku tetapi verifikasi selepas write gagal. Jangan cuba semula sehingga rekod disemak.'
-          : ((result && result.message) || 'Bayaran gagal dihantar.'), true);
+          : ((result && result.message) || 'Bayaran gagal dihantar.');
+        showNativeEbayarMessage(pbEndMsg, true);
         return;
       }
       var confirmation = document.getElementById('nativeEbayarConfirmation');
@@ -9103,6 +9108,7 @@
       renderNativeEbayarSubmissionSuccess(result);
       try { refreshParentDashAfterPay_(); } catch (e) {}
       showNativeEbayarMessage(result.message || 'Bayaran berjaya dihantar.', false);
+      pbEndMsg = result.message || 'Bayaran berjaya dihantar.'; pbEndErr = false;
       nativeEbayarSelectedStudents = [];
       nativeEbayarSelectedFile = null;
       if (nativeEbayarPreviewUrl) {
@@ -9124,8 +9130,10 @@
       var confirmation = document.getElementById('nativeEbayarConfirmation');
       if (confirmation) confirmation.classList.remove('show');
       nativeEbayarPendingSubmission = null;
-      showNativeEbayarMessage('Ralat sambungan semasa penghantaran. Jangan cuba semula sehingga status bayaran disemak.', true);
+      pbEndMsg = 'Ralat sambungan semasa penghantaran. Jangan cuba semula sehingga status bayaran disemak.';
+      showNativeEbayarMessage(pbEndMsg, true);
     } finally {
+      try { payBusyEnd_(pbEndMsg || 'Proses tamat. Sila semak status bayaran di eSemak.', pbEndErr); } catch (e) {}
       nativeEbayarSubmissionBusy = false;
       if (cancelButton) cancelButton.disabled = false;
       if (confirmButton) {
