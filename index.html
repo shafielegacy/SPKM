@@ -2634,7 +2634,7 @@
   .btn-3d:active { transform: translateY(3px); box-shadow: 0 1px 0 #B8860B, 0 2px 4px rgba(0,0,0,.18); }
   .btn-3d:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: 0 2px 0 #B8860B; }
   .k3d-overlay { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(10,31,68,.55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: k3dFade .15s ease-out; }
-  .k3d-card { width: min(420px, 100%); background: #fffdf7; border-radius: 18px; border-top: 5px solid #FFD700; padding: 22px 22px 20px; text-align: center; box-shadow: 0 10px 0 #d9cfa8, 0 24px 50px rgba(0,0,0,.35); animation: k3dPop .18s ease-out; }
+  .k3d-card { width: min(420px, 100%); background: #fffdf7; border-radius: 18px; border-top: 5px solid #FFD700; padding: 22px 22px 20px; text-align: center; box-shadow: 0 10px 0 #d9cfa8, 0 24px 50px rgba(0,0,0,.35); animation: k3dPop .42s cubic-bezier(.34,1.56,.64,1); }
   .k3d-ikon { font-size: 34px; margin-bottom: 6px; }
   .k3d-tajuk { font-size: 17px; font-weight: 700; color: #0A1F44; margin: 0 0 8px; }
   .k3d-mesej { font-size: 14px; color: #333; line-height: 1.5; margin: 0 0 18px; white-space: pre-line; }
@@ -2643,9 +2643,16 @@
   .btn-3d-kelabu:active { transform: translateY(3px); box-shadow: 0 1px 0 #b55a5a; }
   .k3d-input { width: 100%; margin: 0 0 16px; padding: 10px 12px; border: 1.5px solid #d9cfa8; border-radius: 10px; font-size: 15px; text-align: center; }
   #modalPertukaranConfirm, #modalAssignConfirm, #modalKemaskiniGuru, #waConfirmModal, #waResultModal { background: rgba(10,31,68,.55) !important; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); padding: 16px; }
-  #modalPertukaranConfirm > div, #modalAssignConfirm > div, #modalKemaskiniGuru > div, .wa-modal-box { background: #fffdf7 !important; border-radius: 18px !important; border-top: 5px solid #FFD700; box-shadow: 0 10px 0 #d9cfa8, 0 24px 50px rgba(0,0,0,.35) !important; animation: k3dPop .18s ease-out; }
+  #modalPertukaranConfirm > div, #modalAssignConfirm > div, #modalKemaskiniGuru > div, .wa-modal-box { background: #fffdf7 !important; border-radius: 18px !important; border-top: 5px solid #FFD700; box-shadow: 0 10px 0 #d9cfa8, 0 24px 50px rgba(0,0,0,.35) !important; animation: k3dPop .42s cubic-bezier(.34,1.56,.64,1); }
   @keyframes k3dFade { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes k3dPop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes k3dPop { 0% { transform: scale(.6) translateY(30px); opacity: 0; } 60% { transform: scale(1.05) translateY(-4px); opacity: 1; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
+  @keyframes k3dIkon { 0% { transform: scale(0) rotate(-30deg); } 60% { transform: scale(1.25) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
+  @keyframes k3dKeluar { to { transform: scale(.85); opacity: 0; } }
+  .k3d-overlay.k3d-tutup { animation: k3dFade .18s ease-in reverse forwards; }
+  .k3d-overlay.k3d-tutup .k3d-card { animation: k3dKeluar .18s ease-in forwards; }
+  .k3d-card .k3d-ikon { display: inline-block; animation: k3dIkon .5s .12s cubic-bezier(.34,1.56,.64,1) both; }
+  .k3d-spin { width: 46px; height: 46px; margin: 4px auto 12px; border-radius: 50%; border: 5px solid #f3e9c4; border-top-color: #0A1F44; border-right-color: #FFD700; animation: spin .8s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .k3d-overlay, .k3d-card, .k3d-card .k3d-ikon { animation: none !important; } }
   #arrearsPrint { display: none; }
   @media print {
     @page { size: A4; margin: 14mm; }
@@ -5156,12 +5163,14 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { alert('Sila pilih tarikh.'); return; }
     if (!(await konfirmasi3D_('Tetapkan tarikh tutup?', 'Tarikh tutup daftar semula: ' + v + '\nIbu bapa boleh daftar semula sehingga hujung hari tersebut.', 'Ya, simpan', '📅'))) return;
     if (cb) cb.disabled = true;
+    var tutupSibuk = sibuk3D_('Menyimpan tarikh tutup…', v);
     try {
       var r = await callGASPromise('setReregCloseDate', { closeAfter: v });
+      await tutupSibuk(); tutupSibuk = null;
       if (!r || !r.success) { alert((r && r.message) || 'Gagal menyimpan tarikh.'); return; }
       maklum3D_('Ibu bapa boleh daftar semula sehingga ' + r.closeAfter + '.\nTetingkap sekarang: ' + r.windowState + '.', 'Tarikh tutup disimpan', '✅');
       loadReregSummary(true);
-    } catch (e) { alert('Ralat: ' + (e && e.message ? e.message : e)); }
+    } catch (e) { if (tutupSibuk) await tutupSibuk(); alert('Ralat: ' + (e && e.message ? e.message : e)); }
     finally { if (cb) cb.disabled = false; }
   }
 
@@ -5229,13 +5238,33 @@
         if (e.key === 'Escape') tutup(batal ? tolak : true);
         else if (e.key === 'Enter' && inp && document.activeElement === inp) { e.preventDefault(); ya.click(); }
       };
-      var tutup = function(v) { document.removeEventListener('keydown', kekunci); lapis.remove(); selesai(v); };
+      var tutup = function(v) { document.removeEventListener('keydown', kekunci); lapis.classList.add('k3d-tutup'); setTimeout(function() { lapis.remove(); }, 180); selesai(v); };
       document.addEventListener('keydown', kekunci);
       if (batal) batal.onclick = function() { tutup(tolak); };
       ya.onclick = function() { tutup(inp ? inp.value : true); };
       lapis.addEventListener('click', function(e) { if (e.target === lapis) tutup(batal ? tolak : true); });
       (inp || ya).focus();
     });
+  }
+  // Popup "sedang diproses" dengan putaran. Pulangkan fungsi untuk menutupnya.
+  function sibuk3D_(tajuk, mesej) {
+    var lapis = document.createElement('div'); lapis.className = 'k3d-overlay';
+    lapis.setAttribute('role', 'status'); lapis.setAttribute('aria-live', 'polite');
+    var kad = document.createElement('div'); kad.className = 'k3d-card';
+    var sp = document.createElement('div'); sp.className = 'k3d-spin';
+    var t = document.createElement('h3'); t.className = 'k3d-tajuk'; t.textContent = tajuk || 'Sedang diproses…';
+    kad.appendChild(sp); kad.appendChild(t);
+    if (mesej) { var m = document.createElement('p'); m.className = 'k3d-mesej'; m.style.marginBottom = '4px'; m.textContent = mesej; kad.appendChild(m); }
+    lapis.appendChild(kad); document.body.appendChild(lapis);
+    var mula = Date.now();
+    return function() {
+      return new Promise(function(siap) {
+        setTimeout(function() {
+          lapis.classList.add('k3d-tutup');
+          setTimeout(function() { lapis.remove(); siap(); }, 180);
+        }, Math.max(0, 450 - (Date.now() - mula))); // sekurang-kurangnya 0.45s supaya animasi kelihatan
+      });
+    };
   }
   function konfirmasi3D_(tajuk, mesej, okLabel, ikon) {
     return popup3D_({ tajuk: tajuk, mesej: mesej, okLabel: okLabel, ikon: ikon || '✅' });
@@ -5274,10 +5303,13 @@
     if (!ok) return;
     var info = document.getElementById('reregAdminInfo');
     info.textContent = sahkan ? 'Mengesahkan ' + r.nama + '…' : 'Membatalkan pengesahan ' + r.nama + '…';
+    var tutupSibuk = sibuk3D_(sahkan ? 'Mengesahkan…' : 'Membatalkan pengesahan…', r.nama);
     try {
       var d = await callGASPromise('setReregAdminStatus', { studentKey: key, status: sahkan ? 'SAH_BAYARAN_PENUH' : 'BERMINAT_BELUM_BAYAR' });
+      await tutupSibuk();
       if (!d || !d.success) { info.textContent = (d && d.message) || 'Status tidak dapat disimpan.'; alert(info.textContent); return; }
-    } catch (e) { info.textContent = 'Ralat sambungan. Cuba lagi.'; return; }
+    } catch (e) { await tutupSibuk(); info.textContent = 'Ralat sambungan. Cuba lagi.'; alert(info.textContent); return; }
+    maklum3D_(r.nama, sahkan ? 'Pendaftaran disahkan' : 'Pengesahan dibatalkan', sahkan ? '✅' : '↩️');
     loadReregSummary(true);
   }
   function setReregFilter(k) {
