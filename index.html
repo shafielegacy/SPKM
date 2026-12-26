@@ -5710,6 +5710,14 @@
         reregPicked = []; reregRenderPicked_();
         document.getElementById('reregPhone4').value = '';
         document.getElementById('reregResults').style.display = 'none';
+        // Reset borang selepas berjaya supaya tidak dihantar semula secara tidak sengaja
+        try {
+          document.getElementById('reregSearch').value = '';
+          document.querySelectorAll('input[name="reregKeputusan"]').forEach(function(r) { r.checked = false; });
+          var rk = document.getElementById('reregKaedah'); if (rk) rk.selectedIndex = 0;
+          reregToggleKaedah();
+          var rc = document.getElementById('reregCard'); if (rc) rc.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (e) {}
       } else {
         rrEndMsg = (data && data.message) || 'Pengesahan tidak dapat disimpan.';
         reregMsg_(false, rrEndMsg);
