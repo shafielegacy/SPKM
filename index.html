@@ -5157,18 +5157,24 @@
     if (k === REREG_BELUM_) return 'Belum maklum balas';
     return (reregAdminData && reregAdminData.labels && reregAdminData.labels[k]) || k;
   }
+  // 2027-01-31 -> 31 Januari 2027
+  function tarikhMelayu_(ymd) {
+    var p = String(ymd || '').split('-');
+    var b = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+    return p.length === 3 && b[Number(p[1]) - 1] ? Number(p[2]) + ' ' + b[Number(p[1]) - 1] + ' ' + p[0] : String(ymd || '');
+  }
   async function saveReregClose() {
     var ci = document.getElementById('reregCloseInput'), cb = document.getElementById('reregCloseBtn');
     var v = ci ? ci.value : '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { alert('Sila pilih tarikh.'); return; }
-    if (!(await konfirmasi3D_('Tetapkan tarikh tutup?', 'Tarikh tutup daftar semula: ' + v + '\nIbu bapa boleh daftar semula sehingga hujung hari tersebut.', 'Ya, simpan', '📅'))) return;
+    if (!(await konfirmasi3D_('Tetapkan tarikh tutup?', 'Tarikh tutup daftar semula: ' + tarikhMelayu_(v) + '\nIbu bapa boleh daftar semula sehingga hujung hari tersebut.', 'Ya, simpan', '📅'))) return;
     if (cb) cb.disabled = true;
     var tutupSibuk = sibuk3D_('Menyimpan tarikh tutup…', v);
     try {
       var r = await callGASPromise('setReregCloseDate', { closeAfter: v });
       await tutupSibuk(); tutupSibuk = null;
       if (!r || !r.success) { alert((r && r.message) || 'Gagal menyimpan tarikh.'); return; }
-      maklum3D_('Ibu bapa boleh daftar semula sehingga ' + r.closeAfter + '.\nTetingkap sekarang: ' + r.windowState + '.', 'Tarikh tutup disimpan', '✅');
+      maklum3D_('Ibu bapa boleh daftar semula sehingga ' + tarikhMelayu_(r.closeAfter) + '.\nStatus: ' + (r.windowState === 'DIBUKA' ? 'Dibuka' : r.windowState === 'DITUTUP' ? 'Ditutup' : 'Belum dibuka') + '.', 'Tarikh tutup disimpan', '✅');
       loadReregSummary(true);
     } catch (e) { if (tutupSibuk) await tutupSibuk(); alert('Ralat: ' + (e && e.message ? e.message : e)); }
     finally { if (cb) cb.disabled = false; }
@@ -5189,7 +5195,7 @@
       var pb = document.getElementById('reregPrintBtn'); if (pb) pb.disabled = false;
       var ci = document.getElementById('reregCloseInput'), cb = document.getElementById('reregCloseBtn'), cn = document.getElementById('reregCloseNote');
       if (ci && d.closeAfter) { ci.value = d.closeAfter; if (cb) cb.disabled = false; }
-      if (cn) cn.textContent = d.closeAfter ? ('Ibu bapa boleh daftar semula sehingga ' + d.closeAfter + (d.closeAfterDefault && d.closeAfter !== d.closeAfterDefault ? ' (dilanjutkan; asal ' + d.closeAfterDefault + ')' : '') + '.') : '';
+      if (cn) cn.textContent = d.closeAfter ? ('Ibu bapa boleh daftar semula sehingga ' + tarikhMelayu_(d.closeAfter) + (d.closeAfterDefault && d.closeAfter !== d.closeAfterDefault ? ' (diubah; asal ' + tarikhMelayu_(d.closeAfterDefault) + ')' : '') + '.') : '';
       var counts = d.counts || {};
       var keys = Object.keys(d.labels || {}).concat([REREG_BELUM_]);
       var rk = reregKiraan_(d);
