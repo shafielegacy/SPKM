@@ -3832,6 +3832,12 @@
         </div>
       </div>
       <p id="reregAdminInfo" style="margin:6px 0 12px; color:var(--text-muted); font-size:13px;">Memuatkan…</p>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px;">
+        <label for="reregCloseInput" style="font-weight:600; font-size:13px; margin:0;">📅 Tarikh tutup daftar semula:</label>
+        <input type="date" id="reregCloseInput" style="margin:0; width:auto;">
+        <button class="btn-3d" type="button" id="reregCloseBtn" onclick="saveReregClose()" disabled>Simpan tarikh</button>
+        <span id="reregCloseNote" style="font-size:12px; color:var(--text-muted);"></span>
+      </div>
       <div id="reregAdminCounts" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;"></div>
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
         <input type="text" id="reregAdminSearch" placeholder="🔍 Cari nama / guru" oninput="renderReregAdminList()" style="margin:0; flex:1; min-width:160px;">
@@ -5141,6 +5147,21 @@
     if (k === REREG_BELUM_) return 'Belum maklum balas';
     return (reregAdminData && reregAdminData.labels && reregAdminData.labels[k]) || k;
   }
+  async function saveReregClose() {
+    var ci = document.getElementById('reregCloseInput'), cb = document.getElementById('reregCloseBtn');
+    var v = ci ? ci.value : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { alert('Sila pilih tarikh.'); return; }
+    if (!confirm('Tetapkan tarikh tutup daftar semula kepada ' + v + '?\nIbu bapa boleh daftar semula sehingga hujung hari tersebut.')) return;
+    if (cb) cb.disabled = true;
+    try {
+      var r = await callGASPromise('setReregCloseDate', { closeAfter: v });
+      if (!r || !r.success) { alert((r && r.message) || 'Gagal menyimpan tarikh.'); return; }
+      alert('Tarikh tutup disimpan: ' + r.closeAfter + ' (tetingkap: ' + r.windowState + ').');
+      loadReregSummary(true);
+    } catch (e) { alert('Ralat: ' + (e && e.message ? e.message : e)); }
+    finally { if (cb) cb.disabled = false; }
+  }
+
   async function loadReregSummary(force) {
     var card = document.getElementById('reregAdminCard');
     if (!card) return;
@@ -5154,6 +5175,9 @@
       if (!d || !d.success) { info.textContent = (d && d.message) || 'Gagal memuatkan ringkasan.'; return; }
       reregAdminData = d;
       var pb = document.getElementById('reregPrintBtn'); if (pb) pb.disabled = false;
+      var ci = document.getElementById('reregCloseInput'), cb = document.getElementById('reregCloseBtn'), cn = document.getElementById('reregCloseNote');
+      if (ci && d.closeAfter) { ci.value = d.closeAfter; if (cb) cb.disabled = false; }
+      if (cn) cn.textContent = d.closeAfter ? ('Ibu bapa boleh daftar semula sehingga ' + d.closeAfter + (d.closeAfterDefault && d.closeAfter !== d.closeAfterDefault ? ' (dilanjutkan; asal ' + d.closeAfterDefault + ')' : '') + '.') : '';
       var counts = d.counts || {};
       var keys = Object.keys(d.labels || {}).concat([REREG_BELUM_]);
       var rk = reregKiraan_(d);
