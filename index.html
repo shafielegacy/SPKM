@@ -5687,6 +5687,12 @@
       captureRegPay_('r', 'rereg');
     }
     var btn = document.getElementById('reregSubmitBtn'); btn.classList.add('loading'); btn.disabled = true;
+    var rrEndMsg = '', rrEndErr = true;
+    try {
+      payBusyStart_();
+      document.getElementById('pbTitle').textContent = keputusan === 'TERUSKAN' ? 'Sedang menghantar pendaftaran semula…' : 'Sedang menghantar pengesahan…';
+      payBusyStep_(1, 'Menyimpan pengesahan pendaftaran');
+    } catch (e) {}
     try {
       var data = await postSpkmAction_('submitReregistrationIntent', {
         studentKeys: reregPicked.map(function(s) { return s.studentKey; }),
@@ -5695,7 +5701,9 @@
         kaedah: keputusan === 'TERUSKAN' ? document.getElementById('reregKaedah').value : ''
       });
       if (data && data.success) {
-        reregMsg_(true, (keputusan === 'TERUSKAN' ? 'Terima kasih. Hasrat meneruskan pengajian 2027 telah direkodkan.' : data.message) + ' (' + data.murid.join(', ') + ')');
+        rrEndMsg = (keputusan === 'TERUSKAN' ? 'Terima kasih. Hasrat meneruskan pengajian 2027 telah direkodkan.' : data.message) + ' (' + data.murid.join(', ') + ')';
+        rrEndErr = false;
+        reregMsg_(true, rrEndMsg);
         reregLastNames = keputusan === 'TERUSKAN' ? (data.murid || []).slice() : [];
         document.getElementById('reregBayarBtn').style.display = 'none';
         if (keputusan === 'TERUSKAN') await autoPayAfterRegister_('rereg', '', '', pickedForPay);
@@ -5703,11 +5711,21 @@
         document.getElementById('reregPhone4').value = '';
         document.getElementById('reregResults').style.display = 'none';
       } else {
-        reregMsg_(false, (data && data.message) || 'Pengesahan tidak dapat disimpan.');
+        rrEndMsg = (data && data.message) || 'Pengesahan tidak dapat disimpan.';
+        reregMsg_(false, rrEndMsg);
       }
     } catch (err) {
-      reregMsg_(false, 'Ralat sambungan. Sila semak semula sebelum menghantar lagi.');
+      rrEndMsg = 'Ralat sambungan. Sila semak semula sebelum menghantar lagi.'; rrEndErr = true;
+      reregMsg_(false, rrEndMsg);
     } finally {
+      try {
+        if (_pbActive) {
+          var ps = document.getElementById('reregPayStatus');
+          var psText = ps && ps.textContent ? ps.textContent : '';
+          var psErr = !!(ps && ps.style.color && ps.style.color.indexOf('error') !== -1);
+          payBusyEnd_(psText || rrEndMsg || 'Proses tamat. Sila semak status di eSemak.', psText ? psErr : rrEndErr);
+        }
+      } catch (e) {}
       btn.classList.remove('loading'); btn.disabled = false;
     }
   }
@@ -10486,6 +10504,7 @@
   window.addEventListener('beforeunload', _pbGuard);
   function payBusyStart_() {
     var o = document.getElementById('payBusyOverlay'); if (!o) return;
+    if (_pbActive && o.classList.contains('show')) return;
     _pbActive = true; _pbStart = Date.now();
     o.classList.remove('done'); o.classList.add('show');
     document.getElementById('pbTitle').textContent = 'Sedang menghantar bukti bayaran…';
