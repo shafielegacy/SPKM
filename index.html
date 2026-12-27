@@ -4252,27 +4252,44 @@
     <div class="card-header">
       <div class="card-icon gold">💵</div>
       <div class="card-header-text">
-        <h3>Rekod Cash Payment</h3>
-        <p>Tambah rekod bayaran tunai murid</p>
+        <h3>Rekod Bayaran Admin</h3>
+        <p>Rekod bayaran tunai, tajaan atau bayar terus ke ustaz (tanpa slip)</p>
       </div>
     </div>
     <div class="card-body">
       <div style="max-width:560px;">
         <div class="form-group">
-          <label for="cashNamaMurid">Nama Murid <span class="req">*</span></label>
+          <label for="apBulan">Bulan Bayaran <span class="req">*</span></label>
+          <select id="apBulan" onchange="apLoadMurid()"><option value="">Memuatkan…</option></select>
+        </div>
+        <div class="alert alert-error" id="apLegacyNote" style="display:none;">
+          <span class="alert-icon">ℹ</span>
+          <span>Bulan legacy (borang lama). Rekod akan masuk ke tab borang lama dan perlu di-sync ke Payments oleh LegacySync sebelum dikira dalam semakan tunggakan.</span>
+        </div>
+        <div class="form-group">
+          <label for="apCari">Nama Murid <span class="req">*</span> <small id="apMuridInfo" style="color:var(--text-muted); font-weight:400;"></small></label>
+          <input type="text" id="apCari" placeholder="🔍 Taip sekurang-kurangnya 3 huruf untuk tapis" oninput="apRenderMurid()" autocomplete="off" style="margin-bottom:6px;">
           <select id="cashNamaMurid">
             <option value="">— Pilih Murid —</option>
           </select>
         </div>
         <div class="form-row">
           <div class="form-group">
+            <label for="apKaedah">Kaedah <span class="req">*</span></label>
+            <select id="apKaedah" onchange="apKaedahChange()">
+              <option value="TUNAI">Tunai</option>
+              <option value="TAJAAN">Tajaan (RM50)</option>
+              <option value="BAYAR_TERUS_USTAZ">Bayar terus ke ustaz</option>
+            </select>
+          </div>
+          <div class="form-group">
             <label for="cashJumlah">Jumlah Bayaran (RM) <span class="req">*</span></label>
             <input type="number" id="cashJumlah" placeholder="0.00" min="0" step="0.01">
           </div>
-          <div class="form-group">
-            <label for="cashTarikh">Tarikh Bayaran <span class="req">*</span></label>
-            <input type="date" id="cashTarikh">
-          </div>
+        </div>
+        <div class="form-group">
+          <label for="cashTarikh">Tarikh Bayaran <span class="req">*</span></label>
+          <input type="date" id="cashTarikh">
         </div>
         <div class="alert alert-error" id="cashError">
           <span class="alert-icon">⚠</span>
@@ -4283,9 +4300,26 @@
           <span id="cashSuccessMsg">Bayaran berjaya direkod.</span>
         </div>
         <button class="btn btn-gold" id="submitCashBtn" onclick="submitCashPayment()">
-          <span class="btn-text">💵 Simpan Cash</span>
+          <span class="btn-text">💵 Simpan Bayaran</span>
           <span class="btn-loader"></span>
         </button>
+
+        <hr style="margin:24px 0 16px; border:none; border-top:1px solid var(--border, #e5e5e5);">
+        <h4 style="margin:0 0 8px;">🤝 Murid Tajaan</h4>
+        <p id="apTajaanInfo" style="margin:0 0 10px; color:var(--text-muted); font-size:13px;"></p>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;">
+          <input type="text" id="apTajaanCari" list="apTajaanList" placeholder="🔍 Pilih murid untuk ditanda" style="margin:0; flex:2; min-width:200px;" autocomplete="off">
+          <datalist id="apTajaanList"></datalist>
+          <button class="btn-3d" type="button" onclick="apTandaTajaan(true)">➕ Tanda</button>
+        </div>
+        <div style="overflow-x:auto; max-height:260px; overflow-y:auto; margin-bottom:12px;">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>Nama</th><th>Tindakan</th></tr></thead>
+            <tbody id="apTajaanBody"></tbody>
+          </table>
+        </div>
+        <button class="btn-3d" type="button" id="apTajaanRekodBtn" onclick="apRekodTajaanBulanIni()">💳 Rekod tajaan bulan ini</button>
+        <span id="apTajaanLaporan" style="margin-left:8px; font-size:13px; color:var(--text-muted);"></span>
       </div>
     </div>
   </div>
@@ -7619,10 +7653,148 @@
     }
   }
 
-  function populateCashMuridDropdown() {
-    const sel = document.getElementById('cashNamaMurid');
-    sel.innerHTML = '<option value="">— Pilih Murid —</option>' +
-      yuranMuridList.map(m => `<option value="${escHtml(m.nama)}">${escHtml(m.nama)}</option>`).join('');
+  // v224: kad Rekod Bayaran Admin. Senarai murid datang dari pelayan (hanya yang BELUM bayar bulan dipilih).
+  function populateCashMuridDropdown() { apInit(false); }
+  var apData = null, apMurid = [], apMuridBulan = '';
+  async function apInit(force) {
+    if (currentRole !== 'ADMIN') return;
+    if (apData && !force) { if (!apMuridBulan) apLoadMurid(); return; }
+    try {
+      var d = await callGASPromise('getAdminPaymentInit', {});
+      if (!d || !d.success) { showErr('cashError', (d && d.message) || 'Data kad tidak dapat dimuatkan.'); return; }
+      apData = d;
+      var sel = document.getElementById('apBulan');
+      var lama = sel.value;
+      var bulan = (d.bulan || []).slice().reverse();
+      sel.innerHTML = bulan.map(function(m) { return '<option value="' + escHtml(m.bulanKey) + '">' + escHtml(m.label) + '</option>'; }).join('');
+      if (lama && bulan.some(function(m) { return m.bulanKey === lama; })) sel.value = lama;
+      else if (bulan.some(function(m) { return m.bulanKey === d.bulanSemasa; })) sel.value = d.bulanSemasa;
+      var t = document.getElementById('cashTarikh');
+      var hariIni = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+      t.max = hariIni; if (!t.value) t.value = hariIni;
+      apRenderTajaan();
+      apLoadMurid();
+    } catch (e) { showErr('cashError', 'Ralat sambungan. Cuba muat semula.'); }
+  }
+  async function apLoadMurid() {
+    var key = document.getElementById('apBulan').value;
+    var m = ((apData && apData.bulan) || []).filter(function(x) { return x.bulanKey === key; })[0];
+    document.getElementById('apLegacyNote').style.display = (m && m.routeType === 'LEGACY') ? 'flex' : 'none';
+    var sel = document.getElementById('cashNamaMurid');
+    var info = document.getElementById('apMuridInfo');
+    apMurid = []; apMuridBulan = '';
+    sel.innerHTML = '<option value="">Memuatkan…</option>';
+    if (!key) return;
+    try {
+      var r = await callGASPromise('getAdminPaymentMurid', { bulanKey: key });
+      if (document.getElementById('apBulan').value !== key) return; // bulan ditukar semasa memuatkan
+      if (!r || !r.success) { sel.innerHTML = '<option value="">— Ralat —</option>'; info.textContent = (r && r.message) || ''; return; }
+      apMurid = r.belum || []; apMuridBulan = key;
+      apRenderMurid();
+      apLaporanTajaan();
+    } catch (e) { sel.innerHTML = '<option value="">— Ralat sambungan —</option>'; }
+  }
+  function apRenderMurid() {
+    var sel = document.getElementById('cashNamaMurid');
+    var q = (document.getElementById('apCari').value || '').trim().toUpperCase();
+    var list = q.length >= 3 ? apMurid.filter(function(m) { return m.nama.indexOf(q) !== -1; }) : apMurid;
+    var lama = sel.value;
+    sel.innerHTML = '<option value="">— Pilih Murid (' + list.length + ' belum bayar) —</option>' + list.map(function(m) {
+      return '<option value="' + escHtml(m.key) + '">' + escHtml(m.nama) + (m.jenis === 'DEWASA' ? ' (Dewasa)' : '') + (m.tajaan ? ' 🤝' : '') + '</option>';
+    }).join('');
+    if (lama && list.some(function(m) { return m.key === lama; })) sel.value = lama;
+    else if (list.length === 1 && q.length >= 3) sel.value = list[0].key;
+    document.getElementById('apMuridInfo').textContent = apMurid.length + ' murid belum bayar bulan ini';
+  }
+  function apKaedahChange() {
+    var tajaan = document.getElementById('apKaedah').value === 'TAJAAN';
+    var j = document.getElementById('cashJumlah');
+    if (tajaan) { j.value = (apData && apData.amaunTajaan) || 50; j.readOnly = true; } else { j.readOnly = false; }
+  }
+  function apRenderTajaan() {
+    var d = apData; if (!d) return;
+    var list = d.tajaan || [];
+    document.getElementById('apTajaanInfo').textContent = 'Murid tajaan aktif: ' + list.length + ' · RM' + d.amaunTajaan + ' seorang sebulan.';
+    document.getElementById('apTajaanList').innerHTML = (d.murid || []).filter(function(m) { return !m.tajaan; }).map(function(m) {
+      return '<option value="' + escHtml(m.nama + (m.jenis === 'DEWASA' ? ' (Dewasa)' : '')) + '"></option>';
+    }).join('');
+    document.getElementById('apTajaanBody').innerHTML = list.length ? list.map(function(t, i) {
+      return '<tr><td>' + (i + 1) + '</td><td>' + escHtml(t.nama) + (t.dalamRoster ? '' : ' <small style="color:var(--text-muted);">(tiada dalam senarai aktif)</small>') + '</td><td style="white-space:nowrap;">' +
+        (d.sesiDaftarSemula ? '<button class="tab-btn" type="button" onclick="apDaftarSemulaTajaan(\'' + escHtml(t.uid) + '\')">🔁 Daftar Semula ' + escHtml(String(d.sesiDaftarSemula)) + '</button> ' : '') +
+        '<button class="tab-btn" type="button" onclick="apTandaTajaan(false, \'' + escHtml(t.uid) + '\')">✖ Nyahtanda</button></td></tr>';
+    }).join('') : '<tr><td colspan="3" style="text-align:center; color:var(--text-muted);">Tiada murid tajaan.</td></tr>';
+  }
+  async function apLaporanTajaan() {
+    var key = document.getElementById('apBulan').value;
+    var el = document.getElementById('apTajaanLaporan');
+    if (!key) { el.textContent = ''; return; }
+    try {
+      var r = await callGASPromise('getLaporanTajaan', { bulanKey: key });
+      el.textContent = r && r.success ? (r.label + ': ' + r.sudahBayar + '/' + r.layak + ' murid tajaan sudah bayar') : '';
+    } catch (e) { el.textContent = ''; }
+  }
+  async function apTandaTajaan(aktif, uid) {
+    var d = apData; if (!d) return;
+    var m;
+    if (aktif) {
+      var teks = (document.getElementById('apTajaanCari').value || '').trim();
+      m = (d.murid || []).filter(function(x) { return (x.nama + (x.jenis === 'DEWASA' ? ' (Dewasa)' : '')) === teks; })[0];
+      if (!m) { alert('Sila pilih murid daripada senarai.'); return; }
+      uid = m.uid;
+    } else {
+      m = (d.tajaan || []).filter(function(x) { return x.uid === uid; })[0];
+      if (!m) return;
+    }
+    var ok = aktif
+      ? await konfirmasi3D_('Tanda sebagai murid tajaan?', m.nama + '\n\nYuran RM' + d.amaunTajaan + ' sebulan.', 'Ya, tanda', '🤝')
+      : await konfirmasi3D_('Nyahtanda murid tajaan?', m.nama + '\n\nRekod bayaran yang sudah dibuat tidak dipadam.', 'Ya, nyahtanda', '✖');
+    if (!ok) return;
+    var tutup = sibuk3D_('Menyimpan…', m.nama);
+    var r;
+    try { r = await callGASPromise('setTajaan', { uid: uid, aktif: aktif }); } catch (e) { r = { success: false, message: 'Ralat sambungan. Cuba lagi.' }; }
+    await tutup();
+    if (!r || !r.success) { alert((r && r.message) || 'Status tajaan tidak dapat disimpan.'); return; }
+    document.getElementById('apTajaanCari').value = '';
+    maklum3D_(m.nama, aktif ? 'Ditanda sebagai murid tajaan' : 'Tajaan dinyahtanda', aktif ? '🤝' : '✖');
+    apData = null; apInit(true);
+  }
+  async function apRekodTajaanBulanIni() {
+    var btn = document.getElementById('apTajaanRekodBtn');
+    btn.disabled = true;
+    try {
+      var pv = await callGASPromise('rekodTajaanBulanIni', { pratonton: true });
+      if (!pv || !pv.success) { alert((pv && pv.message) || 'Pratonton gagal.'); return; }
+      var langkau = (pv.dilangkau || []).map(function(x) { return '• ' + x.nama + ' — ' + x.sebab; }).join('\n');
+      if (!(pv.calon || []).length) { alert((pv.message || 'Tiada calon.') + (langkau ? '\n\nDilangkau:\n' + langkau : '')); return; }
+      var ok = await konfirmasi3D_('Rekod tajaan ' + pv.label + '?', pv.calon.length + ' murid × RM' + pv.amaun + ' = RM' + (pv.calon.length * pv.amaun) + '\n\n' +
+        pv.calon.map(function(c) { return '• ' + c.nama; }).join('\n') + (langkau ? '\n\nDilangkau:\n' + langkau : ''), 'Ya, rekod', '💳');
+      if (!ok) return;
+      var tutup = sibuk3D_('Merekod bayaran tajaan…', pv.label);
+      var r;
+      try { r = await callGASPromise('rekodTajaanBulanIni', {}); } catch (e) { r = { success: false, uncertain: true, message: 'Sambungan terputus. JANGAN ulang — muat semula dan semak senarai dahulu.' }; }
+      await tutup();
+      if (!r || !r.success) { alert((r && r.message) || 'Rekod tajaan gagal.'); apLoadMurid(); return; }
+      var resit = (r.ditulis || []).map(function(w) { return '• ' + w.nama + ' — ' + w.noResit; }).join('\n');
+      alert((r.ditulis || []).length ? ('Berjaya direkod (' + r.label + '):\n' + resit) : (r.message || 'Tiada perubahan.'));
+      var dahRekod = {};
+      (r.ditulis || []).forEach(function(w) { dahRekod[w.nama] = true; });
+      if (apMuridBulan === r.bulanKey) { apMurid = apMurid.filter(function(m) { return !dahRekod[m.nama]; }); apRenderMurid(); }
+      apLaporanTajaan();
+    } catch (err) {
+      alert('Ralat sambungan. Muat semula dan semak senarai sebelum cuba lagi.');
+    } finally { btn.disabled = false; }
+  }
+  async function apDaftarSemulaTajaan(uid) {
+    var t = ((apData && apData.tajaan) || []).filter(function(x) { return x.uid === uid; })[0];
+    if (!t) return;
+    var ok = await konfirmasi3D_('Daftar semula sesi ' + apData.sesiDaftarSemula + '?', t.nama + '\n\nDidaftar bagi pihak murid tajaan, tanpa slip. Tunggakan tetap disemak.', 'Ya, daftar', '🔁');
+    if (!ok) return;
+    var tutup = sibuk3D_('Mendaftar semula…', t.nama);
+    var r;
+    try { r = await callGASPromise('daftarSemulaTajaan', { uid: uid }); } catch (e) { r = { success: false, message: 'Ralat sambungan. Cuba lagi.' }; }
+    await tutup();
+    if (!r || !r.success) { alert((r && r.message) || 'Daftar semula gagal.'); return; }
+    maklum3D_(r.message || t.nama, r.sudahSah ? 'Pendaftaran disahkan' : 'Didaftar — menunggu bayaran', r.sudahSah ? '✅' : '🔁');
   }
 
   function loadYuranStats() {
@@ -8084,41 +8256,43 @@
       });
   }
 
-  function submitCashPayment() {
+  async function submitCashPayment() {
     hideAlert('cashError'); hideAlert('cashSuccess');
-    const nama   = document.getElementById('cashNamaMurid').value;
-    const jumlah = document.getElementById('cashJumlah').value;
-    const tarikh = document.getElementById('cashTarikh').value;
-    const bulan  = document.getElementById('yuranBulan').value;
-
-    if (!nama || !jumlah || !tarikh) {
-      showErr('cashError', 'Sila isi semua medan wajib.'); return;
-    }
-
+    const bulanKey = document.getElementById('apBulan').value;
+    const key      = document.getElementById('cashNamaMurid').value;
+    const kaedah   = document.getElementById('apKaedah').value;
+    const jumlah   = document.getElementById('cashJumlah').value;
+    const tarikh   = document.getElementById('cashTarikh').value;
+    if (!bulanKey || !key || !kaedah || !jumlah || !tarikh) { showErr('cashError', 'Sila isi semua medan wajib.'); return; }
+    const m = apMurid.filter(function(x) { return x.key === key; })[0];
+    if (!m || apMuridBulan !== bulanKey) { showErr('cashError', 'Senarai murid belum dikemas kini untuk bulan ini. Cuba lagi.'); return; }
+    const bulanLbl = (document.getElementById('apBulan').selectedOptions[0] || {}).textContent || bulanKey;
+    const ok = await konfirmasi3D_('Rekod bayaran?', m.nama + '\n' + bulanLbl + ' · RM' + jumlah + ' · ' +
+      (document.getElementById('apKaedah').selectedOptions[0] || {}).textContent, 'Ya, rekod', '💵');
+    if (!ok) return;
     const btn = document.getElementById('submitCashBtn');
     btn.classList.add('loading'); btn.disabled = true;
-
-    callGAS('recordCash', { nama, jumlah: parseFloat(jumlah), tarikh, bulan, token: _spkm_st.getItem('spkm_token') },
-      function(data) {
-        btn.classList.remove('loading'); btn.disabled = false;
-        if (data.success) {
-          const msgEl = document.getElementById('cashSuccessMsg');
-          if (msgEl) msgEl.textContent = 'Bayaran berjaya direkod. No. Resit: ' + data.noResit;
-          document.getElementById('cashSuccess').classList.add('show');
-          notifAdd('yuran', '💰', 'Bayaran Yuran Diterima', 'No. Resit: ' + (data.noResit || '—'));
-          document.getElementById('cashNamaMurid').value = '';
-          document.getElementById('cashJumlah').value    = '';
-          setTimeout(() => document.getElementById('cashSuccess').classList.remove('show'), 5000);
-          loadYuranStats();
-        } else {
-          showErr('cashError', data.message || 'Ralat merekod bayaran.');
-        }
-      },
-      function() {
-        btn.classList.remove('loading'); btn.disabled = false;
-        showErr('cashError', 'Ralat sambungan. Sila cuba sebentar lagi.');
-      }
-    );
+    let data;
+    try { data = await callGASPromise('recordAdminPayment', { bulanKey: bulanKey, studentKey: key, kaedah: kaedah, jumlah: parseFloat(jumlah), tarikh: tarikh }); }
+    catch (e) { data = { success: false, uncertain: true, message: 'Sambungan terputus. JANGAN ulang — muat semula senarai dan semak dahulu.' }; }
+    btn.classList.remove('loading'); btn.disabled = false;
+    if (data && data.success) {
+      const msgEl = document.getElementById('cashSuccessMsg');
+      if (msgEl) msgEl.textContent = 'Bayaran ' + data.nama + ' (' + data.label + ') direkod. No. Resit: ' + data.noResit + (data.nota ? ' · ' + data.nota : '');
+      document.getElementById('cashSuccess').classList.add('show');
+      notifAdd('yuran', '💰', 'Bayaran Yuran Direkod', 'No. Resit: ' + (data.noResit || '—'));
+      // Nama terus hilang dari senarai tanpa muat semula.
+      apMurid = apMurid.filter(function(x) { return x.key !== key; });
+      document.getElementById('apCari').value = '';
+      apRenderMurid();
+      if (kaedah !== 'TAJAAN') document.getElementById('cashJumlah').value = '';
+      setTimeout(() => document.getElementById('cashSuccess').classList.remove('show'), 8000);
+      apLaporanTajaan();
+      loadYuranStats();
+    } else {
+      showErr('cashError', (data && data.message) || 'Ralat merekod bayaran.');
+      if (data && data.duplicate) { apMurid = apMurid.filter(function(x) { return x.key !== key; }); apRenderMurid(); }
+    }
   }
 
   // =====================
