@@ -1,10 +1,10 @@
 # Sistem Pengurusan Kelas Mengaji Syafie Legacy (SPKM)
 
-Portal rasmi: https://shafielegacy.github.io/SPKM/
+## Latest production checkpoint — 27 Disember 2026
 
-Repositori ini hanya menyimpan fail portal awam (PWA). Kod backend dan dokumentasi dalaman diurus secara berasingan dalam repositori private.
+SPKM V2.0 — backend v226, PWA spkm-v72.
 
-- [Polisi Privasi](privasi.html)
-- [Terma Penggunaan](terma.html)
+## Tentang sistem
 
-Jangan masukkan kod backend, kata laluan, token atau data murid ke dalam repositori ini.
+SPKM ialah portal pengurusan Kelas Mengaji Syafie Legacy untuk pendaftaran murid,
+kehadiran, yuran (eBayar dan eSemak), pengurusan guru dan pentadbiran kelas.
