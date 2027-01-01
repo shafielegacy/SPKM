@@ -3857,13 +3857,15 @@
         <span id="reregCloseNote" style="font-size:12px; color:var(--text-muted);"></span>
       </div>
       <div id="reregAdminCounts" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;"></div>
+          <div id="reregKaedahSummary" style="overflow-x:auto; margin-bottom:12px;"></div>
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
         <input type="text" id="reregAdminSearch" placeholder="🔍 Cari nama / guru" oninput="renderReregAdminList()" style="margin:0; flex:1; min-width:160px;">
         <select id="reregAdminFilter" onchange="renderReregAdminList()" style="margin:0; flex:1; min-width:160px;"></select>
+            <select id="reregKaedahFilter" onchange="renderReregAdminList()" style="margin:0; min-width:140px;"><option value="">Semua kaedah</option><option value="BERSEMUKA">Bersemuka</option><option value="ONLINE">Online</option></select>
       </div>
       <div style="overflow-x:auto; max-height:420px; overflow-y:auto;">
         <table class="data-table">
-          <thead><tr><th>#</th><th>Nama</th><th>Jenis</th><th>Guru</th><th>Status</th><th>Tindakan</th></tr></thead>
+          <thead><tr><th>#</th><th>Nama</th><th>Jenis</th><th>Kaedah</th><th>Guru</th><th>Status</th><th>Tindakan</th></tr></thead>
           <tbody id="reregAdminBody"></tbody>
         </table>
       </div>
@@ -4619,7 +4621,7 @@
 </main>
 
 <footer>
-  <p>© 2026 Sistem Pengurusan Kelas Mengaji · <span id="appVersionTag" style="opacity:.6;font-size:11px;">SPKM V2.0</span></p>
+  <p>© 2026 Sistem Pengurusan Kelas Mengaji · <span id="appVersionTag" style="opacity:.6;font-size:11px;">SPKM V2.1</span></p>
 </footer>
 
 <!-- ============================================================ -->
@@ -4627,7 +4629,7 @@
 <!-- ============================================================ -->
 <script>
   const _isGAS  = window.location.hostname.endsWith('google.com');
-  const APP_VERSION = "2.0.0";
+  const APP_VERSION = "2.1.0";
   let nativeEbayarSelectedStudents = [];
   let nativeEbayarSelectedFile = null;
   let nativeEbayarSearchTimer = null;
@@ -5259,7 +5261,8 @@
       sel.innerHTML = '<option value="">Semua status</option>' + keys.map(function(k) {
         return '<option value="' + escHtml(k) + '">' + escHtml(reregStatusLabel_(k)) + '</option>';
       }).join('');
-      renderReregAdminList();
+      renderReregKaedahSummary_();
+        renderReregAdminList();
     } catch (err) {
       info.textContent = 'Ralat sambungan. Cuba muat semula.';
     }
@@ -5387,17 +5390,48 @@
     var f = document.getElementById('reregAdminFilter').value;
     return (reregAdminData.list || []).filter(function(r) {
       if (f && r.status !== f) return false;
+      var kf = (document.getElementById('reregKaedahFilter') || {}).value || '';
+      if (kf && (r.kaedah || '') !== kf) return false;
       if (q && (String(r.nama) + ' ' + String(r.guru || '')).toLowerCase().indexOf(q) === -1) return false;
       return true;
     });
   }
+    // Kaedah pengajian sesi 2027 (ONLINE / BERSEMUKA) — kiraan murid yang sudah sah sahaja.
+    function reregKaedahLabel_(k) { return k === 'ONLINE' ? 'Online' : (k === 'BERSEMUKA' ? 'Bersemuka' : 'Belum nyatakan'); }
+    function reregKaedahKira_(d) {
+      var mk = function(label) { return { label: label, BERSEMUKA: 0, ONLINE: 0, LAIN: 0, jumlah: 0 }; };
+      var g = { SK: mk('Daftar Semula — Kanak-kanak'), SD: mk('Daftar Semula — Dewasa'), BK: mk('Daftar Baharu — Kanak-kanak'), BD: mk('Daftar Baharu — Dewasa') };
+      var jum = mk('JUMLAH');
+      ((d && d.list) || []).forEach(function(r) {
+        var sah = r.isNew ? !!r.paidFirstMonth : (r.status === 'SAH_BAYARAN_PENUH' || r.status === 'SAH_BAYARAN_SEPARA');
+        if (!sah) return;
+        var key = (r.isNew ? 'B' : 'S') + (r.studentType === 'DEWASA' ? 'D' : 'K');
+        var k = (r.kaedah === 'ONLINE' || r.kaedah === 'BERSEMUKA') ? r.kaedah : 'LAIN';
+        g[key][k]++; g[key].jumlah++; jum[k]++; jum.jumlah++;
+      });
+      return { baris: [g.SK, g.SD, g.BK, g.BD, jum], lain: jum.LAIN };
+    }
+    function renderReregKaedahSummary_() {
+      var box = document.getElementById('reregKaedahSummary');
+      if (!box || !reregAdminData) return;
+      var kk = reregKaedahKira_(reregAdminData);
+      var th = function(s) { return '<th style="text-align:center;">' + s + '</th>'; };
+      var html = '<table class="data-table" style="margin:0;"><thead><tr><th>🏫 Kaedah pengajian 2027 (sudah sah)</th>' + th('Bersemuka') + th('Online') + (kk.lain ? th('Belum nyatakan') : '') + th('Jumlah') + '</tr></thead><tbody>';
+      kk.baris.forEach(function(b, i) {
+        var last = i === kk.baris.length - 1, s = last ? 'font-weight:700;' : '';
+        var td = function(v) { return '<td style="text-align:center;' + s + '">' + v + '</td>'; };
+        html += '<tr><td style="' + s + '">' + escHtml(b.label) + '</td>' + td(b.BERSEMUKA) + td(b.ONLINE) + (kk.lain ? td(b.LAIN) : '') + td(b.jumlah) + '</tr>';
+      });
+      box.innerHTML = html + '</tbody></table><p style="margin:4px 0 0; font-size:12px; color:var(--text-muted);">Dikira: Daftar Semula yang sudah disahkan + murid baharu yang sudah bayar Januari. "SAMA" = ikut kaedah asal murid.</p>';
+    }
+
   function renderReregAdminList() {
     var body = document.getElementById('reregAdminBody');
     if (!body || !reregAdminData) return;
     var rows = reregFilteredRows_();
-    if (!rows.length) { body.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:16px;">Tiada rekod.</td></tr>'; return; }
+    if (!rows.length) { body.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:16px;">Tiada rekod.</td></tr>'; return; }
     body.innerHTML = rows.map(function(r, i) {
-      return '<tr><td>' + (i + 1) + '</td><td>' + escHtml(r.nama) + '</td><td>' + escHtml(r.studentType) + '</td><td>' + escHtml(r.guru || '-') + '</td><td>' + escHtml(reregStatusLabel_(r.status)) + '</td><td style="white-space:nowrap;">' + reregAksi_(r) + '</td></tr>';
+      return '<tr><td>' + (i + 1) + '</td><td>' + escHtml(r.nama) + '</td><td>' + escHtml(r.studentType) + '</td><td>' + escHtml(reregKaedahLabel_(r.kaedah)) + '</td><td>' + escHtml(r.guru || '-') + '</td><td>' + escHtml(reregStatusLabel_(r.status)) + '</td><td style="white-space:nowrap;">' + reregAksi_(r) + '</td></tr>';
     }).join('');
   }
 
@@ -5436,16 +5470,21 @@
     });
     if (tr && keys.length % 2) { tr.appendChild(el('td')); tr.appendChild(el('td')); }
     sum.appendChild(sb); wrap.appendChild(sum);
+      // Ringkasan kaedah pengajian (Bersemuka / Online) — murid sesi yang sudah sah
+      var kk = reregKaedahKira_(d), ksum = el('table', 'ap-sum'), kb = el('tbody');
+      var khr = el('tr'); ['Kaedah pengajian (sudah sah)', 'Bersemuka', 'Online', 'Jumlah'].forEach(function(h) { khr.appendChild(el('td', null, h)); }); kb.appendChild(khr);
+      kk.baris.forEach(function(b) { var tr2 = el('tr'); [b.label, String(b.BERSEMUKA), String(b.ONLINE), String(b.jumlah)].forEach(function(v) { tr2.appendChild(el('td', null, v)); }); kb.appendChild(tr2); });
+      ksum.appendChild(kb); wrap.appendChild(ksum);
     var table = el('table', 'ap-table'), thead = el('thead'), htr = el('tr');
-    ['Bil', 'Nama', 'Jenis', 'Guru', 'Status'].forEach(function(h) { htr.appendChild(el('th', null, h)); });
+    ['Bil', 'Nama', 'Jenis', 'Kaedah', 'Guru', 'Status'].forEach(function(h) { htr.appendChild(el('th', null, h)); });
     thead.appendChild(htr); table.appendChild(thead);
     var tbody = el('tbody');
     if (!rows.length) {
-      var tr0 = el('tr'), td0 = el('td', null, 'Tiada rekod.'); td0.colSpan = 5; tr0.appendChild(td0); tbody.appendChild(tr0);
+      var tr0 = el('tr'), td0 = el('td', null, 'Tiada rekod.'); td0.colSpan = 6; tr0.appendChild(td0); tbody.appendChild(tr0);
     }
     rows.forEach(function(r, i) {
       var row = el('tr');
-      [i + 1, r.nama, r.studentType, r.guru || '—', reregStatusLabel_(r.status)].forEach(function(v) { row.appendChild(el('td', null, String(v))); });
+      [i + 1, r.nama, r.studentType, reregKaedahLabel_(r.kaedah), r.guru || '—', reregStatusLabel_(r.status)].forEach(function(v) { row.appendChild(el('td', null, String(v))); });
       tbody.appendChild(row);
     });
     table.appendChild(tbody); wrap.appendChild(table);
