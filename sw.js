@@ -26,7 +26,7 @@ _messaging.onBackgroundMessage(function(payload) {
 // ============================================================
 // Cache logic (kekalkan asal, bump version untuk SW baru)
 // ============================================================
-const CACHE = 'spkm-v72';
+const CACHE = 'spkm-v73';
 
 self.addEventListener('install', function(e) {
   e.waitUntil(self.skipWaiting());
