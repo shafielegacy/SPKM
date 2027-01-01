@@ -1,8 +1,8 @@
 # Sistem Pengurusan Kelas Mengaji Syafie Legacy (SPKM)
 
-## Latest production checkpoint — 27 Disember 2026
+## Latest production checkpoint — 1 Januari 2027
 
-SPKM V2.0 — backend v226, PWA spkm-v72.
+SPKM V2.1.2 — backend v228, PWA spkm-v75.
 
 ## Tentang sistem
 
