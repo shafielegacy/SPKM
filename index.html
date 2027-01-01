@@ -4621,7 +4621,7 @@
 </main>
 
 <footer>
-  <p>© 2026 Sistem Pengurusan Kelas Mengaji · <span id="appVersionTag" style="opacity:.6;font-size:11px;">SPKM V2.1</span></p>
+  <p>© 2026 Sistem Pengurusan Kelas Mengaji · <span id="appVersionTag" style="opacity:.6;font-size:11px;">SPKM V2.1.1</span></p>
 </footer>
 
 <!-- ============================================================ -->
@@ -4629,7 +4629,7 @@
 <!-- ============================================================ -->
 <script>
   const _isGAS  = window.location.hostname.endsWith('google.com');
-  const APP_VERSION = "2.1.0";
+  const APP_VERSION = "2.1.1";
   let nativeEbayarSelectedStudents = [];
   let nativeEbayarSelectedFile = null;
   let nativeEbayarSearchTimer = null;
@@ -5424,6 +5424,64 @@
       });
       box.innerHTML = html + '</tbody></table><p style="margin:4px 0 0; font-size:12px; color:var(--text-muted);">Dikira: Daftar Semula yang sudah disahkan + murid baharu yang sudah bayar Januari. "SAMA" = ikut kaedah asal murid.</p>';
     }
+
+    // Nav bar dalam page Murid (Admin): pisah Murid 2027 / Senarai Murid / Sekatan Tunggakan / E-mel Penjaga.
+    var MURID_TABS_ = [
+      { id: 'rereg', label: '🔁 Murid 2027', els: ['reregAdminCard'] },
+      { id: 'senarai', label: '📋 Senarai & Carian Murid', els: ['__muridRoster'] },
+      { id: 'tunggakan', label: '⛔ Sekatan Tunggakan', els: ['arrearsCard'] },
+      { id: 'emel', label: '📧 E-mel Penjaga', els: ['emailIssuesCard'] }
+    ];
+    function setupMuridTabs_() {
+      var p = document.getElementById('panel-murid');
+      if (!p || document.getElementById('muridTabNav')) return;
+      var search = document.getElementById('muridSearch');
+      var rosterStart = search ? search.closest('#panel-murid > div') : null;
+      var kp = document.getElementById('muridKanakPanel'), dp = document.getElementById('muridDewasaPanel');
+      if (!rosterStart || !kp || !dp) return;
+      var roster = document.createElement('div'); roster.id = '__muridRoster';
+      p.insertBefore(roster, rosterStart);
+      [rosterStart, kp, dp].forEach(function(e) { roster.appendChild(e); });
+      MURID_TABS_.forEach(function(t) {
+        t.els.forEach(function(id) {
+          var el = document.getElementById(id); if (!el) return;
+          var w = document.createElement('div'); w.className = 'murid-tab-pane'; w.dataset.tab = t.id;
+          el.parentNode.insertBefore(w, el); w.appendChild(el);
+        });
+      });
+      var nav = document.createElement('div'); nav.id = 'muridTabNav';
+      nav.style.cssText = 'display:none; flex-wrap:wrap; gap:8px; margin:0 0 16px;';
+      nav.innerHTML = MURID_TABS_.map(function(t) {
+        return '<button type="button" class="tab-btn" data-tab="' + t.id + '" onclick="setMuridTab_(\'' + t.id + '\')">' + t.label + '</button>';
+      }).join('');
+      p.insertBefore(nav, p.querySelector('.murid-tab-pane'));
+      setMuridTab_();
+    }
+    function setMuridTab_(id) {
+      var nav = document.getElementById('muridTabNav'); if (!nav) return;
+      var panes = document.querySelectorAll('#panel-murid .murid-tab-pane');
+      if (typeof currentRole === 'undefined' || currentRole !== 'ADMIN') {
+        nav.style.display = 'none';
+        panes.forEach(function(w) { w.style.display = ''; });
+        return;
+      }
+      if (!id) { try { id = sessionStorage.getItem('spkmMuridTab'); } catch (e) {} }
+      if (!MURID_TABS_.some(function(t) { return t.id === id; })) id = 'rereg';
+      try { sessionStorage.setItem('spkmMuridTab', id); } catch (e) {}
+      nav.style.display = 'flex';
+      panes.forEach(function(w) { w.style.display = w.dataset.tab === id ? '' : 'none'; });
+      nav.querySelectorAll('button').forEach(function(b) { b.classList.toggle('active', b.dataset.tab === id); });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupMuridTabs_); else setupMuridTabs_();
+    (function() {
+      var asal = window.showPanel;
+      if (typeof asal !== 'function') return;
+      window.showPanel = function(nama) {
+        var hasil = asal.apply(this, arguments);
+        if (nama === 'murid') { setupMuridTabs_(); setMuridTab_(); }
+        return hasil;
+      };
+    })();
 
   function renderReregAdminList() {
     var body = document.getElementById('reregAdminBody');
