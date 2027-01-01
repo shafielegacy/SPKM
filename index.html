@@ -3857,6 +3857,7 @@
         <span id="reregCloseNote" style="font-size:12px; color:var(--text-muted);"></span>
       </div>
       <div id="reregAdminCounts" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;"></div>
+          <p id="reregAdminNota" style="margin:-4px 0 12px; font-size:12px; color:var(--text-muted);">Nota: kiraan status hanya untuk murid AKTIF dalam roster. Murid yang sudah ditanda TIDAK AKTIF tidak dikira (termasuk dalam "Tidak meneruskan pengajian").</p>
           <div id="reregKaedahSummary" style="overflow-x:auto; margin-bottom:12px;"></div>
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
         <input type="text" id="reregAdminSearch" placeholder="🔍 Cari nama / guru" oninput="renderReregAdminList()" style="margin:0; flex:1; min-width:160px;">
@@ -4621,7 +4622,7 @@
 </main>
 
 <footer>
-  <p>© 2026 Sistem Pengurusan Kelas Mengaji · <span id="appVersionTag" style="opacity:.6;font-size:11px;">SPKM V2.1.1</span></p>
+  <p>© 2026 Sistem Pengurusan Kelas Mengaji · <span id="appVersionTag" style="opacity:.6;font-size:11px;">SPKM V2.1.2</span></p>
 </footer>
 
 <!-- ============================================================ -->
@@ -4629,7 +4630,7 @@
 <!-- ============================================================ -->
 <script>
   const _isGAS  = window.location.hostname.endsWith('google.com');
-  const APP_VERSION = "2.1.1";
+  const APP_VERSION = "2.1.2";
   let nativeEbayarSelectedStudents = [];
   let nativeEbayarSelectedFile = null;
   let nativeEbayarSearchTimer = null;
@@ -5253,7 +5254,7 @@
       var counts = d.counts || {};
       var keys = Object.keys(d.labels || {}).concat([REREG_BELUM_]);
       var rk = reregKiraan_(d);
-      info.textContent = 'Sesi ' + d.sessionYear + ' · Tetingkap: ' + (d.windowState || '-') + ' · Daftar semula: ' + rk.jawab + ' / ' + rk.lama + ' murid lama sudah memberi maklum balas · Murid baharu 2027: ' + rk.baharu;
+      info.textContent = 'Sesi ' + d.sessionYear + ' · Tetingkap: ' + (d.windowState || '-') + ' · Daftar semula: ' + rk.jawab + ' / ' + rk.lama + ' murid lama (AKTIF) sudah memberi maklum balas · Murid baharu 2027: ' + rk.baharu;
       document.getElementById('reregAdminCounts').innerHTML = keys.map(function(k) {
         return '<span class="tab-btn" style="cursor:pointer;" onclick="setReregFilter(\'' + k + '\')">' + escHtml(reregStatusLabel_(k)) + ': <b>' + (counts[k] || 0) + '</b></span>';
       }).join('');
@@ -5389,7 +5390,7 @@
     var q = (document.getElementById('reregAdminSearch').value || '').toLowerCase().trim();
     var f = document.getElementById('reregAdminFilter').value;
     return (reregAdminData.list || []).filter(function(r) {
-      if (f && r.status !== f) return false;
+      if (f === '__SAH2027__') { if (!reregSah_(r)) return false; } else if (f && r.status !== f) return false;
       var kf = (document.getElementById('reregKaedahFilter') || {}).value || '';
       if (kf && (r.kaedah || '') !== kf) return false;
       if (q && (String(r.nama) + ' ' + String(r.guru || '')).toLowerCase().indexOf(q) === -1) return false;
@@ -5411,18 +5412,103 @@
       });
       return { baris: [g.SK, g.SD, g.BK, g.BD, jum], lain: jum.LAIN };
     }
+    // Murid 2027: paparan mesra ustaz (kad besar Bersemuka/Online, tekan = senarai nama) + murid tanpa guru.
+    function reregSah_(r) { return r.isNew ? !!r.paidFirstMonth : (r.status === 'SAH_BAYARAN_PENUH' || r.status === 'SAH_BAYARAN_SEPARA'); }
+    function reregTanpaGuru_(r) { var g = String(r.guru || '').trim(); return !g || g === '-' || g === '—'; }
+    function reregPilihCepat_(kaedah) {
+      var sel = document.getElementById('reregAdminFilter'), kf = document.getElementById('reregKaedahFilter'), q = document.getElementById('reregAdminSearch');
+      if (sel) sel.value = '__SAH2027__';
+      if (kf) kf.value = kaedah || '';
+      if (q) q.value = '';
+      renderReregAdminList();
+      var body = document.getElementById('reregAdminBody');
+      if (body) body.closest('div').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function reregTunjukSemua_() {
+      var sel = document.getElementById('reregAdminFilter'), kf = document.getElementById('reregKaedahFilter');
+      if (sel) sel.value = ''; if (kf) kf.value = '';
+      renderReregAdminList();
+    }
+    function reregKeTetapkanGuru_() {
+      showPanel('kehadiran');
+      setTimeout(function() {
+        try { mtgSwitchSesi('2027'); } catch (e) {}
+        var k = document.getElementById('k27Panel');
+        if (k) k.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 300);
+    }
+    function reregPenapisBanner_(n) {
+      var f = (document.getElementById('reregAdminFilter') || {}).value || '', kf = (document.getElementById('reregKaedahFilter') || {}).value || '';
+      var el = document.getElementById('reregPenapisBanner');
+      if (!el) { var body = document.getElementById('reregAdminBody'); if (!body) return; var wrap = body.closest('div'); el = document.createElement('div'); el.id = 'reregPenapisBanner'; wrap.parentNode.insertBefore(el, wrap); }
+      if (!f && !kf) { el.style.display = 'none'; return; }
+      var lbl = (f === '__SAH2027__' ? 'Murid 2027 sudah sah' : (f ? reregStatusLabel_(f) : 'Semua status')) + (kf ? ' · ' + reregKaedahLabel_(kf) : '');
+      el.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:#e8f0fe; border-radius:10px; padding:8px 12px; margin-bottom:8px; font-weight:600;';
+      el.innerHTML = '📋 Menunjukkan: ' + escHtml(lbl) + ' — ' + n + ' orang <button type="button" class="tab-btn" style="margin-left:auto;" onclick="reregTunjukSemua_()">✖ Tunjuk semua</button>';
+    }
     function renderReregKaedahSummary_() {
       var box = document.getElementById('reregKaedahSummary');
       if (!box || !reregAdminData) return;
-      var kk = reregKaedahKira_(reregAdminData);
+      var kk = reregKaedahKira_(reregAdminData), jum = kk.baris[kk.baris.length - 1];
+      var kad = function(kaedah, emoji, tajuk, n, warna) {
+        return '<button type="button" onclick="reregPilihCepat_(\'' + kaedah + '\')" style="flex:1; min-width:180px; cursor:pointer; border:2px solid ' + warna + '; border-radius:16px; background:#fff; padding:16px 12px; text-align:center; box-shadow:0 4px 0 ' + warna + ';">' +
+          '<div style="font-size:30px;">' + emoji + '</div><div style="font-size:40px; font-weight:800; line-height:1.1; color:' + warna + ';">' + n + '</div>' +
+          '<div style="font-weight:700; letter-spacing:.5px;">' + tajuk + '</div><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">👆 Tekan untuk lihat senarai nama</div></button>';
+      };
+      var html = '<div style="font-weight:700; margin-bottom:8px;">🏫 Murid 2027 yang sudah sah: ' + jum.jumlah + ' orang</div>' +
+        '<div style="display:flex; flex-wrap:wrap; gap:12px; margin-bottom:10px;">' +
+        kad('BERSEMUKA', '🏫', 'BERSEMUKA', jum.BERSEMUKA, '#1e3a5f') + kad('ONLINE', '💻', 'ONLINE', jum.ONLINE, '#b8860b') + kad('', '📋', 'SEMUA (SUDAH SAH)', jum.jumlah, '#2e7d32') + '</div>';
+      var tg = (reregAdminData.list || []).filter(function(r) { return reregSah_(r) && reregTanpaGuru_(r); });
+      if (tg.length) {
+        html += '<div style="border:2px dashed #E0A800; background:#fff8e1; border-radius:12px; padding:12px; margin-bottom:10px;">' +
+          '<div style="font-weight:700;">👨‍🏫 ' + tg.length + ' murid 2027 belum ada guru</div>' +
+          '<div style="font-size:13px; margin:4px 0 8px;">' + tg.map(function(r) { return escHtml(r.nama) + (r.kaedah ? ' (' + escHtml(reregKaedahLabel_(r.kaedah)) + ')' : ''); }).join(' · ') + '</div>' +
+          '<button type="button" class="btn-3d" onclick="reregKeTetapkanGuru_()">👨‍🏫 Tetapkan guru sekarang →</button></div>';
+      }
       var th = function(s) { return '<th style="text-align:center;">' + s + '</th>'; };
-      var html = '<table class="data-table" style="margin:0;"><thead><tr><th>🏫 Kaedah pengajian 2027 (sudah sah)</th>' + th('Bersemuka') + th('Online') + (kk.lain ? th('Belum nyatakan') : '') + th('Jumlah') + '</tr></thead><tbody>';
+      html += '<details><summary style="cursor:pointer; font-size:13px; color:var(--text-muted);">Pecahan ikut Daftar Semula / Baharu &amp; Kanak / Dewasa</summary><table class="data-table" style="margin:6px 0 0;"><thead><tr><th>Kumpulan</th>' + th('Bersemuka') + th('Online') + (kk.lain ? th('Belum nyatakan') : '') + th('Jumlah') + '</tr></thead><tbody>';
       kk.baris.forEach(function(b, i) {
-        var last = i === kk.baris.length - 1, s = last ? 'font-weight:700;' : '';
+        var s = i === kk.baris.length - 1 ? 'font-weight:700;' : '';
         var td = function(v) { return '<td style="text-align:center;' + s + '">' + v + '</td>'; };
         html += '<tr><td style="' + s + '">' + escHtml(b.label) + '</td>' + td(b.BERSEMUKA) + td(b.ONLINE) + (kk.lain ? td(b.LAIN) : '') + td(b.jumlah) + '</tr>';
       });
-      box.innerHTML = html + '</tbody></table><p style="margin:4px 0 0; font-size:12px; color:var(--text-muted);">Dikira: Daftar Semula yang sudah disahkan + murid baharu yang sudah bayar Januari. "SAMA" = ikut kaedah asal murid.</p>';
+      html += '</tbody></table><p style="margin:4px 0 0; font-size:12px; color:var(--text-muted);">Dikira: Daftar Semula yang sudah disahkan + murid baharu yang sudah bayar Januari. "SAMA" = ikut kaedah asal murid.</p></details>';
+      box.innerHTML = html;
+      var sel = document.getElementById('reregAdminFilter');
+      if (sel && !sel.querySelector('option[value="__SAH2027__"]')) {
+        var keep = sel.value, o = document.createElement('option'); o.value = '__SAH2027__'; o.textContent = '✅ Murid 2027 sudah sah (semua)';
+        sel.insertBefore(o, sel.options[1] || null); sel.value = keep;
+      }
+      renderMurid2027Stats_();
+    }
+    // Kotak statistik page Murid (Admin): murid 2027 yang sudah sah; senarai lama 2026 jadi nota kecil.
+    function renderMurid2027Stats_() {
+      var p = document.getElementById('panel-murid');
+      var asal = p ? p.querySelector('.dash-stat-row:not(#murid2027StatRow)') : null;
+      if (!asal) return;
+      var baru = document.getElementById('murid2027StatRow');
+      var nota = document.getElementById('murid2027StatNote');
+      if (typeof currentRole === 'undefined' || currentRole !== 'ADMIN' || !reregAdminData) {
+        asal.style.display = ''; if (baru) baru.style.display = 'none'; if (nota) nota.style.display = 'none';
+        return;
+      }
+      var k = 0, dw = 0;
+      (reregAdminData.list || []).forEach(function(r) {
+        if (!reregSah_(r)) return;
+        if (r.studentType === 'DEWASA') dw++; else k++;
+      });
+      if (!baru) {
+        baru = document.createElement('div'); baru.id = 'murid2027StatRow'; baru.className = 'dash-stat-row';
+        asal.parentNode.insertBefore(baru, asal.nextSibling);
+        nota = document.createElement('p'); nota.id = 'murid2027StatNote';
+        nota.style.cssText = 'text-align:center; font-size:12px; color:var(--text-muted); margin:-6px 0 16px;';
+        baru.parentNode.insertBefore(nota, baru.nextSibling);
+      }
+      var kad = function(cls, emoji, n, lbl) { return '<div class="dash-stat-card ' + cls + '"><span class="dash-stat-emoji">' + emoji + '</span><div class="dash-stat-num">' + n + '</div><div class="dash-stat-lbl">' + lbl + '</div></div>'; };
+      baru.innerHTML = kad('kanak', '👦', k, 'Kanak-kanak 2027') + kad('dewasa', '👤', dw, 'Dewasa 2027') + kad('jumlah', '📊', k + dw, 'Jumlah Murid 2027 (sudah sah)');
+      var n = function(c) { var e = asal.querySelector(c); return e ? e.textContent.trim() : '-'; };
+      nota.textContent = 'Senarai lama (sesi 2026, termasuk TIDAK AKTIF): ' + n('.js-stat-kanak') + ' kanak-kanak · ' + n('.js-stat-dewasa') + ' dewasa · ' + n('.js-stat-jumlah') + ' jumlah';
+      asal.style.display = 'none'; baru.style.display = ''; nota.style.display = '';
     }
 
     // Nav bar dalam page Murid (Admin): pisah Murid 2027 / Senarai Murid / Sekatan Tunggakan / E-mel Penjaga.
@@ -5487,6 +5573,7 @@
     var body = document.getElementById('reregAdminBody');
     if (!body || !reregAdminData) return;
     var rows = reregFilteredRows_();
+      reregPenapisBanner_(rows.length);
     if (!rows.length) { body.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:16px;">Tiada rekod.</td></tr>'; return; }
     body.innerHTML = rows.map(function(r, i) {
       return '<tr><td>' + (i + 1) + '</td><td>' + escHtml(r.nama) + '</td><td>' + escHtml(r.studentType) + '</td><td>' + escHtml(reregKaedahLabel_(r.kaedah)) + '</td><td>' + escHtml(r.guru || '-') + '</td><td>' + escHtml(reregStatusLabel_(r.status)) + '</td><td style="white-space:nowrap;">' + reregAksi_(r) + '</td></tr>';
@@ -5516,7 +5603,7 @@
     var q = (document.getElementById('reregAdminSearch').value || '').trim();
     var counts = d.counts || {};
     var rk = reregKiraan_(d);
-    wrap.appendChild(el('p', 'ap-meta', 'Status: ' + (f ? reregStatusLabel_(f) : 'Semua status') + (q ? '  ·  Carian: "' + q + '"' : '') +
+    wrap.appendChild(el('p', 'ap-meta', 'Status: ' + (f === '__SAH2027__' ? 'Murid 2027 sudah sah' : (f ? reregStatusLabel_(f) : 'Semua status')) + ((document.getElementById('reregKaedahFilter') || {}).value ? ' · ' + reregKaedahLabel_(document.getElementById('reregKaedahFilter').value) : '') + (q ? '  ·  Carian: "' + q + '"' : '') +
       '  ·  Dicetak: ' + rows.length + ' murid  ·  Daftar semula: ' + rk.jawab + ' / ' + rk.lama + ' murid lama memberi maklum balas  ·  Murid baharu 2027: ' + rk.baharu + '  ·  Dijana: ' + masa));
     // Ringkasan bilangan setiap status (2 status setiap baris)
     var keys = Object.keys(d.labels || {}).concat([REREG_BELUM_]);
